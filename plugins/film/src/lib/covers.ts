@@ -4,6 +4,7 @@
  * where the platforms put their buttons over each, the film's shots to take a picture from, the colors a design starts
  * from, and Studio's calls for them, made on the project the covers are of.
  */
+import { studioPath } from 'openfilm/studio/base';
 import { libraryUrl, pluginApi } from 'openfilm/studio/base';
 import type { LibraryNames } from 'openfilm/studio';
 
@@ -146,18 +147,18 @@ export const libraryLookPage = (look: CoverLook): string => libraryUrl(lookPath(
 
 /** A cover drawn small, as its card shows it (drawn again when it changes). */
 export const coverThumb = (projectId: string, cover: CoverInfo, w = 320): string =>
-  `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(`${cover.folder}/film.html`)}&ms=0&w=${w}&v=${cover.changed}`;
+  studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(`${cover.folder}/film.html`)}&ms=0&w=${w}&v=${cover.changed}`);
 
 /** The film drawn at `ms`, small, for the strip a cover's moment is picked from. */
 export const filmThumb = (projectId: string, ms: number, w = 160): string =>
-  `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=film.html&ms=${Math.round(ms)}&w=${w}`;
+  studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=film.html&ms=${Math.round(ms)}&w=${w}`);
 
 /**
  * The whole film at `seconds`, `w` pixels wide, drawn by the page the covers' frames are taken from (kept open while
  * the design is): what the cover shows while its moment is being picked, before the moment's own picture is made.
  */
 export const coverPeekUrl = (projectId: string, seconds: number, w: number): string =>
-  `/api/plugins/film/projects/${encodeURIComponent(projectId)}/covers/peek?at=${Math.round(seconds * 1000) / 1000}&w=${Math.round(w)}`;
+  studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/covers/peek?at=${Math.round(seconds * 1000) / 1000}&w=${Math.round(w)}`);
 
 /* a cover's routes are the film library's (plugins/film/server.mjs, under `/api/plugins/film/`) */
 const film = pluginApi('film');
@@ -168,7 +169,7 @@ const covers = <T>(projectId: string, path: string, body?: unknown): Promise<T> 
 
 /** Studio's own (a file's facts, read as the media pane does). */
 async function call<T>(projectId: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/${path}`, body === undefined
+  const r = await fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/${path}`), body === undefined
     ? { cache: 'no-store' }
     : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const text = await r.text();
@@ -214,7 +215,7 @@ export const coversApi = {
   },
   /** a picture of this computer put in the project's `assets/` (a taken name gets a number): where it landed */
   upload: async (projectId: string, file: File): Promise<string> => {
-    const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/files?path=${encodeURIComponent(`assets/${file.name}`)}`, { method: 'PUT', body: file });
+    const r = await fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/files?path=${encodeURIComponent(`assets/${file.name}`)}`), { method: 'PUT', body: file });
     const body = await r.json().catch(() => ({})) as { path?: string; error?: string };
     if (!r.ok || !body.path) throw new Error(body.error ?? `${r.status}`);
     return body.path;

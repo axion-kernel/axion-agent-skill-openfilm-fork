@@ -11,6 +11,7 @@
  * A file whose key frames are far apart has a first strip of those alone, there in a moment, and a closer one made
  * behind it (the server says so: `closer`): asked for again a little later, it takes the first one's place.
  */
+import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 
 import { mediaFetch, mediaImage } from 'openfilm/studio';
@@ -118,7 +119,7 @@ export function useThumbStrips(projectId: string, wanted: ReadonlyMap<string, nu
     if (asking.current.has(id) || (had?.version === version && (had.whole || !again)) || (tries.current.get(id) ?? 0) > RETRY_MS.length) return;
     asking.current.add(id);
     const of = project.current;
-    const address = (what: string, more = '') => `/api/projects/${encodeURIComponent(of)}/media?what=${what}&path=${encodeURIComponent(path)}&v=${version}${more}`;
+    const address = (what: string, more = '') => studioPath(`/api/projects/${encodeURIComponent(of)}/media?what=${what}&path=${encodeURIComponent(path)}&v=${version}${more}`);
     const later = (ms: number, next: number) => {
       if (!alive.current) return;
       const timer = setTimeout(() => {

@@ -10,6 +10,7 @@ const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
    workbenches of OpenFilm's own plugins as entries of their own (workbenches.ts) */
 export default defineConfig({
   root: __dirname,
+  base: './',
   plugins: [react(), tailwind(), workbenchImportMap()],
   resolve: { alias: { '@': at('./src') } },
   build: {

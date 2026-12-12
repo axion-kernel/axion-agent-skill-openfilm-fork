@@ -4,6 +4,7 @@
  * bytes come from, and the pane's changes made there. Read again whenever something is put in it from anywhere in
  * Studio, and when the window comes back (a file may have been put in its folder from the file manager).
  */
+import { studioPath } from '@/lib/studio-location';
 import React from 'react';
 import type { ImportProgress } from '@/components/MediaPool';
 import { studioHost } from './host';
@@ -37,7 +38,7 @@ export function useSavedRevision(): number {
 }
 
 const enc = (path: string) => encodeURIComponent(path);
-const media = (what: string, path: string, v: number) => `/api/saved/media?what=${what}&path=${enc(path)}&v=${v}`;
+const media = (what: string, path: string, v: number) => studioPath(`/api/saved/media?what=${what}&path=${enc(path)}&v=${v}`);
 
 /** Where the library's pictures, sounds and bytes come from. A bundle is pictured by its poster. */
 /** A page of the library, at its place there (from its top), on the film's origin; none before the listing is read. */
@@ -51,11 +52,11 @@ const fragmentOf = (f: { bundle?: { file?: string } }) => {
 };
 
 export const savedSources: MediaSources = {
-  file: (f) => (f.bundle && !f.bundle.file ? `/api/saved/poster?path=${enc(f.path)}&v=${Math.round(f.mtimeMs)}` : `/api/saved/file?path=${enc(own(f))}&v=${Math.round(f.mtimeMs)}${fragmentOf(f)}`),
-  videoCopy: (f) => `/api/saved/playback?path=${enc(own(f))}&v=${Math.round(f.mtimeMs)}${fragmentOf(f)}`,
-  poster: (f) => (f.bundle && (!f.bundle.file || f.kind !== 'video') ? `/api/saved/poster?path=${enc(f.path)}&v=${Math.round(f.mtimeMs)}` : f.kind === 'video' ? media('poster', own(f), Math.round(f.mtimeMs)) : undefined),
+  file: (f) => (f.bundle && !f.bundle.file ? studioPath(`/api/saved/poster?path=${enc(f.path)}&v=${Math.round(f.mtimeMs)}`) : studioPath(`/api/saved/file?path=${enc(own(f))}&v=${Math.round(f.mtimeMs)}${fragmentOf(f)}`)),
+  videoCopy: (f) => studioPath(`/api/saved/playback?path=${enc(own(f))}&v=${Math.round(f.mtimeMs)}${fragmentOf(f)}`),
+  poster: (f) => (f.bundle && (!f.bundle.file || f.kind !== 'video') ? studioPath(`/api/saved/poster?path=${enc(f.path)}&v=${Math.round(f.mtimeMs)}`) : f.kind === 'video' ? media('poster', own(f), Math.round(f.mtimeMs)) : undefined),
   wave: (f) => media('wave', own(f), Math.round(f.mtimeMs)),
-  pagePoster: (f) => (f.bundle ? `/api/saved/poster?path=${enc(f.path)}&v=${Math.round(f.mtimeMs)}` : undefined),
+  pagePoster: (f) => (f.bundle ? studioPath(`/api/saved/poster?path=${enc(f.path)}&v=${Math.round(f.mtimeMs)}`) : undefined),
   /* a page saved, or a page clip: its page, played as a project's is; a page put in the library as a file: itself */
   pageSurface: (f) => (f.bundle ? (f.bundle.page ? pageAt(f.bundle.page) : undefined) : pageAt(f.path.slice(SAVED.length + 1))),
 };
@@ -94,7 +95,7 @@ export function useSavedListing(on: boolean, probe = true, options: { at?: strin
     const params = new URLSearchParams({ at: at ? `${SAVED}/${at}` : SAVED });
     if (view) params.set('view', view);
     if (query.trim()) params.set('q', query.trim());
-    const timer = setTimeout(() => { void fetch(`/api/saved/files?${params}`, { cache: 'no-store', signal: abort.signal }).then(async response => {
+    const timer = setTimeout(() => { void fetch(studioPath(`/api/saved/files?${params}`), { cache: 'no-store', signal: abort.signal }).then(async response => {
       if (!response.ok) throw new Error('listing failed');
       return response.json() as Promise<ScopedFiles & { folder?: string }>;
     }).then(body => {
@@ -168,23 +169,23 @@ const send = (method: string, url: string, body: unknown) => fetch(url, { method
 
 /** The media pane's changes, made in the library; each reads it again. */
 export const savedActions = {
-  move: async (from: string, to: string) => { const r = await result(await send('PATCH', '/api/saved/files', { from, to })); refreshSaved(); return r; },
-  remove: async (path: string) => { const r = await result(await fetch(`/api/saved/files?path=${enc(path)}`, { method: 'DELETE' })); refreshSaved(); return r; },
-  newFolder: async (path: string) => { const r = await result(await send('POST', '/api/saved/folders', { path })); refreshSaved(); return r; },
-  reveal: (path: string, original = false) => { void send('POST', '/api/saved/reveal', { path, original }); },
-  relink: async (path: string, to: string) => { const res = await send('POST', '/api/saved/relink', { path, to }); if (!res.ok) throw new Error(String((await res.json()).error)); refreshSaved(); },
+  move: async (from: string, to: string) => { const r = await result(await send('PATCH', studioPath('/api/saved/files'), { from, to })); refreshSaved(); return r; },
+  remove: async (path: string) => { const r = await result(await fetch(studioPath(`/api/saved/files?path=${enc(path)}`), { method: 'DELETE' })); refreshSaved(); return r; },
+  newFolder: async (path: string) => { const r = await result(await send('POST', studioPath('/api/saved/folders'), { path })); refreshSaved(); return r; },
+  reveal: (path: string, original = false) => { void send('POST', studioPath('/api/saved/reveal'), { path, original }); },
+  relink: async (path: string, to: string) => { const res = await send('POST', studioPath('/api/saved/relink'), { path, to }); if (!res.ok) throw new Error(String((await res.json()).error)); refreshSaved(); },
   /** Files or folders of this computer (their paths) brought in, taking no room where the disk allows (`auto`), or
    linked where they are kept (`link`). Resolves with where each landed. */
   bring: async (paths: string[], into: string, mode: 'auto' | 'link' | 'copy' = 'auto'): Promise<string[]> => {
-    const r = await send('POST', '/api/saved/files/bring', { paths, into, mode });
+    const r = await send('POST', studioPath('/api/saved/files/bring'), { paths, into, mode });
     const body = await r.json().catch(() => ({})) as { landed?: string[]; error?: string };
     refreshSaved();
     if (!r.ok) throw new Error(body.error ?? 'failed');
     return body.landed ?? [];
   },
-  folders: async (at: string): Promise<string[]> => { const response = await fetch(`/api/saved/files?at=${enc(at ? `${SAVED}/${at}` : SAVED)}`); if (!response.ok) throw new Error('Could not read this folder.'); const body = await response.json() as FilesListing; return body.folders.map(path => path.slice(SAVED.length + 1)); },
+  folders: async (at: string): Promise<string[]> => { const response = await fetch(studioPath(`/api/saved/files?at=${enc(at ? `${SAVED}/${at}` : SAVED)}`)); if (!response.ok) throw new Error('Could not read this folder.'); const body = await response.json() as FilesListing; return body.folders.map(path => path.slice(SAVED.length + 1)); },
   transfer: async (paths: string[], into: string, mode: 'copy' | 'link'): Promise<string[]> => {
-    const r = await send('POST', '/api/saved/files/transfer', { paths, into, mode });
+    const r = await send('POST', studioPath('/api/saved/files/transfer'), { paths, into, mode });
     const body = await r.json().catch(() => ({})) as { landed?: string[]; error?: string };
     refreshSaved();
     if (!r.ok) throw new Error(body.error ?? 'failed');
@@ -197,7 +198,7 @@ export const savedActions = {
       // eslint-disable-next-line no-await-in-loop
       const { ok, body } = await new Promise<{ ok: boolean; body: { path?: string; error?: string } }>((done) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('PUT', `/api/saved/files?path=${enc(`${into}/${file.name}`)}`);
+        xhr.open('PUT', studioPath(`/api/saved/files?path=${enc(`${into}/${file.name}`)}`));
         xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) onProgress(i, Math.min(0.99, e.loaded / e.total)); };
         xhr.onload = () => { let body = {}; try { body = JSON.parse(xhr.responseText); } catch { /* none */ } done({ ok: xhr.status >= 200 && xhr.status < 300, body }); };
         xhr.onerror = () => done({ ok: false, body: {} });
@@ -226,7 +227,7 @@ export function importIntoSaved(files: File[], into: string, onProgress: ImportP
 export async function pickFromComputer(title: string, folder: boolean): Promise<string[] | 'no-dialog'> {
   if (folder && studioHost?.folders?.pick) { const path = await studioHost.folders.pick({ title }); return path ? [path] : []; }
   if (!folder && studioHost?.folders?.pickFiles) return studioHost.folders.pickFiles({ title });
-  const res = await send('POST', folder ? '/api/pick-folder' : '/api/pick-files', { title });
+  const res = await send('POST', folder ? studioPath('/api/pick-folder') : studioPath('/api/pick-files'), { title });
   if (res.status === 501) return 'no-dialog';
   const answer = await res.json().catch(() => ({})) as { path?: unknown; paths?: unknown };
   if (!res.ok) return [];
@@ -251,7 +252,7 @@ export function useStarredSaved(): ReadonlySet<string> {
   React.useEffect(() => {
     if (readingStars) return;
     readingStars = true;
-    void fetch('/api/saved/star', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null), () => null)
+    void fetch(studioPath('/api/saved/star'), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null), () => null)
       .then((body: { paths?: string[] } | null) => { if (body && Array.isArray(body.paths)) { starredPaths = new Set(body.paths); tellStars(); } })
       .finally(() => { readingStars = false; });
   }, [revision]);
@@ -263,7 +264,7 @@ const EMPTY_STARS: ReadonlySet<string> = new Set();
 export async function starSaved(path: string, on: boolean): Promise<void> {
   starredPaths = new Set([...(starredPaths ?? [])].filter(p => p !== path).concat(on ? [path] : []));
   tellStars();
-  const response = await send('PUT', '/api/saved/star', { path, on });
+  const response = await send('PUT', studioPath('/api/saved/star'), { path, on });
   const body = await response.json().catch(() => null) as { ids?: string[]; paths?: string[] } | null;
   if (body?.paths) { starredPaths = new Set(body.paths); tellStars(); }
   if (body?.ids) takeFavorites(body.ids);

@@ -18,6 +18,7 @@
  * spinner on its card), the rest of the design there to use meanwhile; a moment picked stays on the cover as the player
  * shows it while it is written.
  */
+import { studioPath } from 'openfilm/studio/base';
 import React from 'react';
 import { useLanguage, useLibraryIndex, useT } from 'openfilm/studio/react';
 import { useFilm } from '../../editor/use-film';
@@ -901,7 +902,7 @@ function CoverEditor({ projectId, filmTitle, film: outer, open, list, cover, wor
   const pictureActions: CoverPictureActions = {
     shots, at: taking ?? frameMoment(pictureNow?.clip.src), onMoment: take, onLocal: local, onColor: color, onMake: make,
     ratio: shape.ratio, hasPicture: pictureFile() != null, making: working.includes('make'), made: list?.made ?? [],
-    thumbOf: (path) => `/api/projects/${encodeURIComponent(projectId)}/media?what=poster&path=${encodeURIComponent(path)}`, onUse: use,
+    thumbOf: (path) => studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=poster&path=${encodeURIComponent(path)}`), onUse: use,
   };
 
   const frameAt = live ?? taking ?? frameMoment(pictureNow?.clip.src);

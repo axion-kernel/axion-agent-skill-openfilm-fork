@@ -13,6 +13,7 @@
  * operation here needs (its picture drawn again, the files its film plays, what an app's command asks of it) is reached
  * through the wiring, when the operation runs.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { api, PREFS_EVENT, projectEvents, type MediaMade, type MissingMedia } from '@/api';
 import { useT } from '@/i18n';
@@ -97,7 +98,7 @@ export function useProjectFrame(projectId: string, front = true) {
       const had = probed.current.get(key);
       if (had === 'known' || had === 'visible' || had === priority) continue;
       probed.current.set(key, priority);
-      void mediaFetch(`/api/projects/${encodeURIComponent(projectId)}/media?what=probe&path=${encodeURIComponent(path)}&v=${version}`, undefined, priority)
+      void mediaFetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=probe&path=${encodeURIComponent(path)}&v=${version}`), undefined, priority)
         .then((r) => (r.ok ? r.json() : null))
         .then((probe) => {
           if (!probe) return;
@@ -130,10 +131,10 @@ export function useProjectFrame(projectId: string, front = true) {
   }, []);
   const folder = loaded?.folder ?? '';
   const mediaSources = React.useMemo<MediaSources>(() => {
-    const media = (what: string, path: string, mtime: number | string) => `/api/projects/${encodeURIComponent(projectId)}/media?what=${what}&path=${encodeURIComponent(path)}&v=${mtime}`;
+    const media = (what: string, path: string, mtime: number | string) => studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=${what}&path=${encodeURIComponent(path)}&v=${mtime}`);
     return {
       file: (f) => `${folder}${f.path.split('/').map(encodeURIComponent).join('/')}?of-original=1&v=${Math.round(f.mtimeMs)}`,
-      videoCopy: (f) => `/api/projects/${encodeURIComponent(projectId)}/playback?path=${encodeURIComponent(f.path)}&v=${Math.round(f.mtimeMs)}`,
+      videoCopy: (f) => studioPath(`/api/projects/${encodeURIComponent(projectId)}/playback?path=${encodeURIComponent(f.path)}&v=${Math.round(f.mtimeMs)}`),
       poster: (f) => (f.kind === 'video' ? media('poster', f.path, Math.round(f.mtimeMs)) : undefined),
       wave: (f) => media('wave', f.path, Math.round(f.mtimeMs)),
       pagePoster: (f) => media('poster', f.path, `${Math.round(f.mtimeMs)}.${filesTick}`),
@@ -153,7 +154,7 @@ export function useProjectFrame(projectId: string, front = true) {
     let before: Record<string, MediaProxy> | null = null;
     let undecoded: string[] = [];
     const ask = async () => {
-      const answer = await fetch(`/api/projects/${encodeURIComponent(projectId)}/proxies`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ undecoded }) })
+      const answer = await fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/proxies`), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ undecoded }) })
         .then((r) => (r.ok ? r.json() : null), () => null) as { states?: Record<string, MediaProxy>; checks?: Record<string, PlayCheck> } | null;
       if (!alive || !answer) return;
       const states = answer.states ?? {};
@@ -210,7 +211,7 @@ export function useProjectFrame(projectId: string, front = true) {
 
   /* ── media pane actions ── */
   const { show: showToast } = toast;
-  const projectApi = `/api/projects/${encodeURIComponent(projectId)}`;
+  const projectApi = studioPath(`/api/projects/${encodeURIComponent(projectId)}`);
   const mediaResult = async (res: Response): Promise<MediaResult> => (res.ok ? 'ok' : res.status === 409 ? recycleRefusalOf(await res.json().catch(() => null)) ?? 'taken' : 'failed');
   /* media kept on this computer (files.mjs bringIn): picked in the system's dialog (the app's own for a folder, when
      it has one; 'no-dialog' where there is none), copied in (cloned where the disk can) or linked where it is kept (a
@@ -223,7 +224,7 @@ export function useProjectFrame(projectId: string, front = true) {
   const onPick = React.useCallback(async (title: string, folder: boolean): Promise<string[] | 'no-dialog'> => {
     if (folder && studioHost?.folders?.pick) { const path = await studioHost.folders.pick({ title }); return path ? [path] : []; }
     if (!folder && studioHost?.folders?.pickFiles) return studioHost.folders.pickFiles({ title });
-    const { ok, status, answer } = await postJson(folder ? '/api/pick-folder' : '/api/pick-files', { title });
+    const { ok, status, answer } = await postJson(folder ? studioPath('/api/pick-folder') : studioPath('/api/pick-files'), { title });
     if (status === 501) return 'no-dialog';
     if (!ok) return [];
     return folder ? (typeof answer.path === 'string' ? [answer.path] : []) : Array.isArray(answer.paths) ? answer.paths.map(String) : [];

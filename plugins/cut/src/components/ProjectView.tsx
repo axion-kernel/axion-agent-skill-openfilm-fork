@@ -6,6 +6,7 @@
  * The film is film.html in the project folder. Edits made here show at once (applied with the server's own code) and
  * are written one at a time (see editor/use-film.ts); the agent's writes come in through the folder's events.
  */
+import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { BookmarkPlus, ClipboardCopy, ClipboardPaste, FolderOpen, Gauge, Layers, LibraryBig, MessageSquarePlus, PencilLine, Plus, Search, Settings2, Sparkles, TriangleAlert, Upload } from 'lucide-react';
@@ -2502,7 +2503,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
   const captionsFromSpeech = React.useCallback(async (clips: readonly string[] | null): Promise<string | null> => {
     /* captions there already: what is said now, in their place, their look kept (a cue's own look goes with it) */
     if (speechSrc) {
-      const got = await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/speech${clips ? `?clips=${encodeURIComponent(clips.join(','))}` : ''}`).then((r) => (r.ok ? r.json() : null), () => null) as { text?: string } | null;
+      const got = await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/speech${clips ? `?clips=${encodeURIComponent(clips.join(','))}` : ''}`)).then((r) => (r.ok ? r.json() : null), () => null) as { text?: string } | null;
       const was = captionTrackNow(projectId, speechSrc);
       if (typeof got?.text !== 'string' || !was) { toast.show(t('plugin.cut.timeline.editFail')); return null; }
       const said = withIds(readVtt(got.text));
@@ -2514,7 +2515,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
       if (why) { toast.show(why); return null; }
       return speechSrc;
     }
-    const res = await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/from-subtitles`, {
+    const res = await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/from-subtitles`), {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: t('plugin.cut.captionTrack.fileName'), ...(clips ? { clips } : {}) }),
     }).catch(() => null);
     const body = await res?.json().catch(() => ({})) as { src?: string; text?: string; error?: string } | undefined;
@@ -2531,10 +2532,10 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
   const addTranslation = React.useCallback(async (from: string | null, src: string, language: string): Promise<string | null> => {
     const at = Math.max(0, from ? film.film?.tracks.findIndex((tr) => tr.captions?.src === from) ?? 0 : 0);
     /* alone (no track of the words said under it): where its captions were made to sit */
-    const got = from ? await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/file?src=${encodeURIComponent(src)}`).then((r) => r.json(), () => null) as { text?: string } | null : null;
+    const got = from ? await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/file?src=${encodeURIComponent(src)}`)).then((r) => r.json(), () => null) as { text?: string } | null : null;
     if (typeof got?.text === 'string') {
       const above = writeVtt(placeCues(withIds(readVtt(got.text)), null, 0, -TRANSLATION_LIFT_PCT));
-      await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/file`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ src, text: above }) }).catch(() => null);
+      await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/file`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ src, text: above }) }).catch(() => null);
     }
     const name = FILM_SUBTITLE_LANGUAGES.find((l) => l.code === language)?.native ?? language;
     return editOps([{ op: 'captions', at, captions: { src, kind: 'subtitles', srclang: language, label: `${t('plugin.cut.captionTrack.name')} · ${name}` } }], 'plugin.cut.captionTrack.stepTranslate');
@@ -2570,7 +2571,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
       if (captionRows.length) text = writeVtt(placeCues(made.vtt, null, 0, -Math.min(captionRows.length, 5) * TRANSLATION_LIFT_PCT));
       picked = made.id;
     }
-    const res = await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/new`, {
+    const res = await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/new`), {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name: file ? file.name.replace(/\.[^.]+$/, '') : t('plugin.cut.captionTrack.fileName'), text }),
     }).catch(() => null);
@@ -2582,7 +2583,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     if (by && typeof (body as { text?: string }).text === 'string') {
       const vtt = readVtt((body as { text: string }).text);
       const later = writeVtt({ ...vtt, cues: vtt.cues.map((c) => ({ ...c, start: c.start + by, end: c.end + by, text: shifted(c.text, by) })) });
-      await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/file`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ src, text: later }) }).catch(() => null);
+      await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/file`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ src, text: later }) }).catch(() => null);
     }
     const why = await editOps([{ op: 'captions', at: 0, captions: { src, kind: 'captions', label: file ? file.name.replace(/\.[^.]+$/, '') : t('plugin.cut.captionTrack.name') } }], file ? 'plugin.cut.captionTrack.stepImport' : 'plugin.cut.captionTrack.stepNew');
     if (why) { toast.show(why); return null; }
@@ -2601,7 +2602,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
    * it; or captions given whole (`text`: what is said, a subtitle file), alone on a track on top.
    */
   const translateTrack = React.useCallback(async (from: { src: string } | { text: string; name: string }, language: string) => {
-    const res = await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/translate`, {
+    const res = await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/translate`), {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...from, language }),
     }).catch(() => null);
     const body = await res?.json().catch(() => ({})) as { src?: string; error?: string; code?: string } | undefined;
@@ -2687,7 +2688,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     if (saidKey == null) return undefined;
     let gone = false;
     const timer = window.setTimeout(() => {
-      void fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/sync`, {
+      void fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/sync`), {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: t('plugin.cut.captionTrack.fileName'), label: t('plugin.cut.captionTrack.name') }),
       }).then((r) => (r.ok ? r.json() : null), () => null).then((body: { made?: string } | null) => { if (!gone && body?.made) toast.show(t('plugin.cut.captionTrack.autoMade')); });
     }, 300);
@@ -2938,7 +2939,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     const thumbOf = (src: string, ms = 0) => {
       const path = outer(src);
       return PICTURE_FILE.test(path) ? `${folder}${path.split('/').map(encodeURIComponent).join('/')}`
-        : /\.html?$/i.test(path) ? null : `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(path)}&ms=${ms}&w=200`;
+        : /\.html?$/i.test(path) ? null : studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(path)}&ms=${ms}&w=200`);
     };
     const empty = offered.places.filter((s) => s.empty).map((s) => s.clip);
     const placeFiles = (paths: string[], ids: string[]) => ids.flatMap((id, i) => {
@@ -3159,7 +3160,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
         const path = src && !isSlotSrc(src) ? src.split('#')[0]! : null;
         /* a picture as itself, a video its frame where the place starts it */
         const thumb = !path ? null : PICTURE_FILE.test(path) ? `${folder}${path.split('/').map(encodeURIComponent).join('/')}`
-          : `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(path)}&ms=${Math.round(b?.inMs ?? 0)}&w=200`;
+          : studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(path)}&ms=${Math.round(b?.inMs ?? 0)}&w=200`);
         return { durMs: b ? b.endMs - b.startMs : 0, thumb };
       },
       /* a place takes the person's own videos and pictures (or one from this computer), not pages */
@@ -3198,7 +3199,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     const clip = block.clipId ? filmClipOf(block.clipId) : null;
     if (!clip || !block.src || !takesMotion(block)) return null;
     const path = block.src.split('#')[0]!;
-    const api = `/api/projects/${encodeURIComponent(projectId)}/media`;
+    const api = studioPath(`/api/projects/${encodeURIComponent(projectId)}/media`);
     /* a picture as itself; a video its frame a moment in; a page its poster */
     const picture = PICTURE_FILE.test(path) ? `${folder}${path.split('/').map(encodeURIComponent).join('/')}`
       : block.kind === 'video' ? `${api}?what=frame&path=${encodeURIComponent(path)}&ms=${Math.round((block.inMs ?? 0) + Math.min(1000, (block.endMs - block.startMs) / 2))}&w=240`
@@ -4165,7 +4166,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
        with the clip's own changes (`clip`, and its token in the version) */
     const media = (path: string, ms: number, clip?: string) => {
       const token = clip ? tweakTokens.get(clip) : undefined;
-      return `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(path)}&ms=${Math.round(ms)}&w=${THUMB_CELL_PX * 2}&v=${mtimeOf.get(path) ?? 0}${filmSrcIsPage(path) ? `.${pageFilesTick}` : ''}${token ? `.${token}&clip=${encodeURIComponent(clip!)}` : ''}`;
+      return studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(path)}&ms=${Math.round(ms)}&w=${THUMB_CELL_PX * 2}&v=${mtimeOf.get(path) ?? 0}${filmSrcIsPage(path) ? `.${pageFilesTick}` : ''}${token ? `.${token}&clip=${encodeURIComponent(clip!)}` : ''}`);
     };
     const span = thumbView.toMs - thumbView.fromMs;
     const fromMs = Math.max(0, thumbView.fromMs - span);
@@ -4261,7 +4262,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     for (const b of blocksRef.current) {
       if (!b.src || out[b.src]) continue;
       if (b.kind === 'mg' || (b.kind === 'video' && !/\.(png|jpe?g|webp|avif|gif|bmp|svg)$/i.test(b.src))) {
-        out[b.src] = `/api/projects/${encodeURIComponent(projectId)}/media?what=poster&path=${encodeURIComponent(b.src)}&v=${mtimeOf.get(b.src) ?? 0}`;
+        out[b.src] = studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=poster&path=${encodeURIComponent(b.src)}&v=${mtimeOf.get(b.src) ?? 0}`);
       }
     }
     return out;
@@ -4283,7 +4284,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
       const own = (listing?.files ?? []).find((f) => (f.kind === 'video' || f.kind === 'image') && !fromLibrary(f.path));
       if (!own) return null;
       if (own.kind === 'image') return `${folder}${own.path.split('/').map(encodeURIComponent).join('/')}?v=${Math.round(own.mtimeMs)}`;
-      return `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(own.path)}&ms=${Math.round(Math.min(1000, (own.durationMs ?? 2000) / 2))}&w=360&v=${Math.round(own.mtimeMs)}`;
+      return studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(own.path)}&ms=${Math.round(Math.min(1000, (own.durationMs ?? 2000) / 2))}&w=360&v=${Math.round(own.mtimeMs)}`);
     }
     const at = frameSec * 1000;
     const here = film.filter((b) => b.startMs <= at && at < b.endMs);
@@ -4292,7 +4293,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     const ms = freezeSourceMs(b, here.includes(b) ? at : b.startMs) ?? 0;
     /* a picture as itself: it has no frames to take */
     if (PICTURE_FILE.test(b.src!)) return `${folder}${b.src!.split('/').map(encodeURIComponent).join('/')}?v=${mtimeOf.get(b.src!) ?? 0}`;
-    return `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(b.src!)}&ms=${ms}&w=360&v=${mtimeOf.get(b.src!) ?? 0}`;
+    return studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(b.src!)}&ms=${ms}&w=360&v=${mtimeOf.get(b.src!) ?? 0}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frameSec, timelineTracks, projectId, mtimeOf, folder, listing]);
   const waveEpoch = React.useRef(Date.now());
@@ -4301,7 +4302,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     const version = nestedFilmSrc(src) ? `${mtime}.${waveEpoch.current}.${pageFilesTick}` : mtime;
     /* another of its file's sounds than the first: that one's (film.html's #track=) */
     const track = stream && stream > 1 ? `&track=${stream}` : '';
-    return `/api/projects/${encodeURIComponent(projectId)}/media?what=wave&path=${encodeURIComponent(src)}${track}&v=${version}`;
+    return studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=wave&path=${encodeURIComponent(src)}${track}&v=${version}`);
   }, [projectId, mtimeOf, pageFilesTick]);
   /* clips whose files are gone, and where the same name may be now. A file a clip names that the listing does not have
      is gone only once a listing read after it was first named still lacks it: one just brought in as its clip was put
@@ -4508,7 +4509,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
   React.useEffect(() => {
     if (!pendingFolder) return;
     let live = true;
-    const post = (what: 'pending' | 'recover') => fetch(`/api/get/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ folder: pendingFolder }) })
+    const post = (what: 'pending' | 'recover') => fetch(studioPath(`/api/get/${what}`), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ folder: pendingFolder }) })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
     void post('pending').then((body: { runs?: unknown[] } | null) => {
       const n = body?.runs?.length ?? 0;
@@ -4527,7 +4528,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
   const speakVoice = React.useCallback(async (voice: LibraryVoice, access: VoiceAccess, text: string): Promise<VoiceSpeech | string> => {
     const folder = loaded?.project.path;
     if (!folder) return t('plugin.cut.timeline.editFail');
-    const res = await fetch('/api/get', {
+    const res = await fetch(studioPath('/api/get'), {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         folder, verb: 'tts', via: access.via, ...(access.models[0] ? { model: access.models[0] } : {}),
@@ -5096,7 +5097,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     if (near) return near;
     /* else asked for on a grid (a tenth of a second, a frame closer in), so the same moment is the same picture */
     const unit = stepMs < 100 ? 1000 / 30 : 100;
-    return `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(b.src)}&ms=${Math.round(Math.round(into / unit) * unit)}&w=${w}&v=${version}${filmSrcIsPage(b.src) ? `.${pageFilesTick}` : ''}${token ? `.${token}&clip=${encodeURIComponent(b.clipId!)}` : ''}`;
+    return studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(b.src)}&ms=${Math.round(Math.round(into / unit) * unit)}&w=${w}&v=${version}${filmSrcIsPage(b.src) ? `.${pageFilesTick}` : ''}${token ? `.${token}&clip=${encodeURIComponent(b.clipId!)}` : ''}`);
   }, [projectId, folder, mtimeOf, tweakTokens, pageFilesTick]);
   const coverShots = React.useMemo(() => {
     const main = timelineTracks.find((tr) => tr.main);
@@ -5185,7 +5186,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
       if (translate && src) await translateTrack({ src }, translate);
       else if (translate) {
         /* the translation alone: of what is said, kept nowhere in the words said */
-        const got = await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/speech`).then((r) => (r.ok ? r.json() : null), () => null) as { text?: string } | null;
+        const got = await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/speech`)).then((r) => (r.ok ? r.json() : null), () => null) as { text?: string } | null;
         if (!got?.text?.includes('-->')) { toast.show(t('plugin.cut.timeline.captionsNone')); return; }
         await translateTrack({ text: got.text, name: `${t('plugin.cut.captionTrack.fileName')}.${translate}` }, translate);
       }

@@ -16,6 +16,7 @@
  *
  * Its keys are its own: Studio's shortcuts leave them alone (`data-studio-canvas`, typing-target.ts).
  */
+import { studioPath } from 'openfilm/studio/base';
 import React from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -1257,7 +1258,7 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
     } catch (e) { onError(e instanceof Error ? e.message : String(e)); }
   };
   /** a frame of a clip at a time, small, as the timeline shows them (studio/server/derived.mjs) */
-  const frameOf = (path: string) => (ms: number) => `/api/projects/${encodeURIComponent(projectId)}/media?path=${encodeURIComponent(path)}&what=frame&ms=${ms}&w=160`;
+  const frameOf = (path: string) => (ms: number) => studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?path=${encodeURIComponent(path)}&what=frame&ms=${ms}&w=160`);
   /** a clip worked on this computer, what it made beside it, wired from it, named for the tool */
   const runClip = async (sourceId: string, body: ClipToolAsk, tool: string) => {
     onNotice(t('plugin.canvas.canvas.clipTools.working'));

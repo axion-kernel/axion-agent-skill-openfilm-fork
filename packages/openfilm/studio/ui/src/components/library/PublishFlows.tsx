@@ -8,6 +8,7 @@
  *
  * Its pieces of work (who the person is, checking the files, sending them, the drafts) are library/CommunityShare's.
  */
+import { studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Boxes, Check, FilePlus2, FolderOpen, Loader2, Plus, Upload, X } from 'lucide-react';
@@ -96,7 +97,7 @@ function PickPack({ sort, onPicked, onClose }: { /** the Publish menu's sort of 
               <li key={p.id}>
                 <button type="button" onClick={() => onPicked([p.path])} className="group w-full text-left" data-publish-own-pack={p.id}>
                   <span className="relative block aspect-video overflow-hidden rounded-[12px] bg-[var(--bg-field)] ring-[var(--text-muted)] transition group-hover:ring-1">
-                    {p.cover ? <img src={`/api/saved/media?what=poster&path=${encodeURIComponent(p.cover)}`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                    {p.cover ? <img src={studioPath(`/api/saved/media?what=poster&path=${encodeURIComponent(p.cover)}`)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
                       : <span className="absolute inset-0 grid place-items-center text-[var(--text-faint)]"><Boxes size={22} aria-hidden /></span>}
                   </span>
                   <span className="mt-2 block truncate text-[14px] font-medium text-[var(--text)]">{packTitle(p, language)}</span>
@@ -139,7 +140,7 @@ function NewPack({ sort, onMade, onBack }: { /** the sort asked for from Publish
     setProblem(null);
     try {
       setBusy(t('publish.newPackMaking'));
-      const res = await fetch('/api/saved/packs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'create', name: name.trim(), kind }) });
+      const res = await fetch(studioPath('/api/saved/packs'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'create', name: name.trim(), kind }) });
       const made = await res.json().catch(() => ({})) as { path?: string; error?: string };
       if (!res.ok || !made.path) throw new Error(made.error ?? t('publish.newPackFailed'));
       setBusy(t('publish.newPackBringing'));
@@ -208,7 +209,7 @@ function PickFilm({ open, onPicked, onClose }: { open?: string | undefined; onPi
                 <li key={p.id}>
                   <button type="button" onClick={() => onPicked(p.id)} className="group w-full text-left" data-publish-project={p.id}>
                     <span className="relative block aspect-video overflow-hidden rounded-[12px] bg-[var(--bg-field)] ring-[var(--text-muted)] transition group-hover:ring-1">
-                      <img src={`/api/projects/${encodeURIComponent(p.id)}/poster`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                      <img src={studioPath(`/api/projects/${encodeURIComponent(p.id)}/poster`)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                       {p.id === open ? <span className="absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[11.5px] font-medium text-white" data-publish-project-open="">{t('publish.pickFilmOpen')}</span> : null}
                     </span>
                     <span className="mt-2 block truncate text-[14px] font-medium text-[var(--text)]">{p.name}</span>

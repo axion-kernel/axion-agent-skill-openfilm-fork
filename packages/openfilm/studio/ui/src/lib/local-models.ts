@@ -3,6 +3,7 @@
  * (studio/server/local-models.mjs): each installed or not, an installed one on or off, and one coming with how much of
  * it is here.
  */
+import { studioPath } from '@/lib/studio-location';
 import React from 'react';
 
 /** What a local model is for, wherever they are grouped. */
@@ -33,7 +34,7 @@ export interface LocalModel {
 }
 
 async function call(path: string, method = 'GET', body?: unknown): Promise<LocalModel[]> {
-  const res = await fetch(`/api/local-models${path}`, {
+  const res = await fetch(studioPath(`/api/local-models${path}`), {
     method, cache: 'no-store',
     ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
   });

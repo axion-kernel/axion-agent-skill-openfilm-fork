@@ -1,4 +1,5 @@
 /** Precise preview renders are explicit, observable, cancellable, and yield to playback. */
+import { studioPath } from 'openfilm/studio/base';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { addHeat, joinStretches, lateStretches, sameStretches, type Heat } from '../lib/preview-renders';
 import type { PlayedReport, PreviewHandle, PreviewRender } from '@openfilm/film/page';
@@ -21,7 +22,7 @@ export function usePreviewRenders({ projectId, folder, fps, playing, on, film, f
   const [late, setLate] = useState<[number, number][]>([]), [made, setMade] = useState<MadePreview[]>([]), [error, setError] = useState(false);
   const madeRef = useRef(made); madeRef.current = made;
   const lateNow = () => chunks(joinStretches([...known.current, ...lateStretches(heat.current)]).map(([a,b]) => [a, Math.min(end.current ?? Infinity, b)] as [number,number]).filter(([a,b])=>b>a));
-  const endpoint = `/api/plugins/film/projects/${encodeURIComponent(projectId)}/preview-cache`;
+  const endpoint = studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/preview-cache`);
   const command = useCallback(async (action: string) => {
     const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) });
     if (!response.ok) throw new Error('Preview command failed');

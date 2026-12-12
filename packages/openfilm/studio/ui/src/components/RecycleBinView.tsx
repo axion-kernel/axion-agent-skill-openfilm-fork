@@ -1,6 +1,7 @@
 /**
  * Deleted projects, with their covers, original locations and deletion dates.
  */
+import { studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { ArrowLeft, ArrowUpDown, ChevronRight, Loader2, MoreHorizontal, Search, Trash2, Undo2, X } from 'lucide-react';
 import { useT } from '@/i18n';
@@ -17,12 +18,12 @@ interface Recycled { id: string; projectId: string; name: string; from: string; 
 const BIN_VIEW_KEY = 'openfilm.recycle-bin.view';
 
 function RecycledPoster({ item }: { item: Recycled }) {
-  const poster = item.coverVersion ? `/api/recycle/${encodeURIComponent(item.id)}/poster?design=${encodeURIComponent(item.coverVersion)}` : undefined;
+  const poster = item.coverVersion ? studioPath(`/api/recycle/${encodeURIComponent(item.id)}/poster?design=${encodeURIComponent(item.coverVersion)}`) : undefined;
   return <ProjectPoster project={{ id: item.projectId, poster }} />;
 }
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api/recycle${path}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await fetch(studioPath(`/api/recycle${path}`), body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const value = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(value.error ?? `Studio answered ${response.status}`);
   return value as T;

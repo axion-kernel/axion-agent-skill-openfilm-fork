@@ -8,6 +8,7 @@
  * The StudioRef itself, but its picture, rides along as `data`, so what the chat sends back (show it, light it) reaches
  * the code that knows it as before.
  */
+import { studioPath } from '@/lib/studio-location';
 import type { StudioCommand, StudioRef } from './host.ts';
 import { clock, referenceId, type Reference, type ReferenceCard } from './references.ts';
 import { linkOfCommand, parseLink } from './links.ts';
@@ -171,7 +172,7 @@ export function commandOfOwn(ref: StudioRef): StudioCommand {
 
 /** An example's folder on this computer, fetched by Studio when it is not there yet. */
 export async function exampleFolder(id: string): Promise<string> {
-  const res = await fetch(`/api/examples/${encodeURIComponent(id)}/folder`, { method: 'POST' });
+  const res = await fetch(studioPath(`/api/examples/${encodeURIComponent(id)}/folder`), { method: 'POST' });
   const body = await res.json().catch(() => ({})) as { folder?: string; error?: string };
   if (!res.ok || !body.folder) throw new Error(body.error ?? `Studio answered ${res.status}`);
   return body.folder;

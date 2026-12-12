@@ -4,6 +4,7 @@
  * project's, and what its server code tells the page (an agent changed the board shown). Studio's own routes it uses
  * (the project's files, the agent's writing) are `openfilm/studio`'s.
  */
+import { studioPath } from 'openfilm/studio/base';
 import { pluginApi } from 'openfilm/studio';
 
 const canvas = pluginApi('canvas');
@@ -36,7 +37,7 @@ export const canvasApi = {
   removeCanvasBoard: (id: string, board: string) => canvas.delete<{ boards: CanvasBoard[] }>(`${p(id)}/boards/${one(board)}`).then((r) => r.boards),
   /** what the project's canvases made, or every project's; one's file; one brought over from another */
   canvasMade: (id: string, all = false) => canvas.get<{ made: CanvasMade[] }>(`${p(id)}/made${all ? '?all=1' : ''}`).then((r) => r.made),
-  canvasMadeFile: (id: string, made: CanvasMade) => `/api/plugins/canvas/${p(id)}/made/file?path=${encodeURIComponent(made.path)}${made.project ? `&project=${encodeURIComponent(made.project)}` : ''}`,
+  canvasMadeFile: (id: string, made: CanvasMade) => studioPath(`/api/plugins/canvas/${p(id)}/made/file?path=${encodeURIComponent(made.path)}${made.project ? `&project=${encodeURIComponent(made.project)}` : ''}`),
   bringMade: (id: string, made: CanvasMade) => canvas.post<{ path: string }>(`${p(id)}/made/bring`, { project: made.project, path: made.path }).then((r) => r.path),
   /** the person's characters: listed, kept from a project's pictures, changed, removed, brought into a project */
   canvasCharacters: () => canvas.get<{ characters: CanvasCharacter[] }>('characters').then((r) => r.characters),

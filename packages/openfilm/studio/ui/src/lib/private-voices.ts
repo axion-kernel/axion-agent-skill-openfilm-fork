@@ -1,4 +1,5 @@
 /** Private voices: recordings kept on this computer, spoken by OpenFilm's service (studio/server/voices.mjs). */
+import { studioPath } from '@/lib/studio-location';
 import React from 'react';
 import type { LibraryVoice, VoiceAccess } from './library-voices';
 import { useProviders } from './providers.ts';
@@ -47,7 +48,7 @@ export const privateVoiceAccess = (v: PrivateVoice): VoiceAccess | undefined => 
 export function reloadPrivateVoices(): Promise<void> {
   if (inFlight) return inFlight;
   const current = revision;
-  inFlight = fetch('/api/voices', { cache: 'no-store' }).then(async (res) => {
+  inFlight = fetch(studioPath('/api/voices'), { cache: 'no-store' }).then(async (res) => {
     const body = await res.json();
     if (!res.ok) throw new Error(body.error ?? `Studio answered ${res.status}`);
     if (current === revision && Array.isArray(body.voices) && Array.isArray(body.services)) { snapshot = body; emit(); }
@@ -71,7 +72,7 @@ export function usePrivateVoices() {
 
 async function action<T>(path: string, method: string, body?: unknown): Promise<T> {
   try {
-    const res = await fetch(`/api/voices${path}`, { method, ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+    const res = await fetch(studioPath(`/api/voices${path}`), { method, ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
     const value = await res.json();
     if (!res.ok) throw new Error(value.error ?? `Studio answered ${res.status}`);
     return value as T;

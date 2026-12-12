@@ -7,6 +7,7 @@
  * A picture the server cannot make a small copy of (a kind its ffmpeg does not read) is drawn from its file, as
  * before; an SVG always is (it is drawn, not decoded, at any size).
  */
+import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 
 import { mediaImage } from 'openfilm/studio';
@@ -19,7 +20,7 @@ export const stillHasSmallCopy = (path: string): boolean => SMALL_COPY.test(path
 
 /** Where the small copy of a picture file is asked for: `version`, its file's change time, so the browser keeps it. */
 export function stillThumbUrl(projectId: string, path: string, version: number): string {
-  return `/api/projects/${encodeURIComponent(projectId)}/media?what=poster&path=${encodeURIComponent(path)}&v=${version}`;
+  return studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=poster&path=${encodeURIComponent(path)}&v=${version}`);
 }
 
 /**

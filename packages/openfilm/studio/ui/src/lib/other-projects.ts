@@ -3,6 +3,7 @@
  * each project's own files as its media pane lists them, served from its own folder. They are only looked at there:
  * a file used in a film is copied into that film's assets first (api.fromProject), so every project keeps its own.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { api, type Listing, type Project } from '@/api';
 import { batchMap } from './batch-map';
@@ -13,11 +14,11 @@ import { factsOfProbe, mediaListingOf, type MediaListing, type MediaSources } fr
 /** How a project's files are reached: from its folder on the film's origin, its posters and waves by its id. */
 export function projectMediaSources(projectId: string, folder: string, tick: number | string = 0): MediaSources {
   const id = encodeURIComponent(projectId);
-  const media = (what: string, path: string, mtime: number | string) => `/api/projects/${id}/media?what=${what}&path=${encodeURIComponent(path)}&v=${mtime}`;
+  const media = (what: string, path: string, mtime: number | string) => studioPath(`/api/projects/${id}/media?what=${what}&path=${encodeURIComponent(path)}&v=${mtime}`);
   const onOrigin = (path: string) => `${folder}${path.split('/').map(encodeURIComponent).join('/')}`;
   return {
     file: (f) => `${onOrigin(f.path)}?of-original=1&v=${Math.round(f.mtimeMs)}`,
-    videoCopy: (f) => `/api/projects/${id}/playback?path=${encodeURIComponent(f.path)}&v=${Math.round(f.mtimeMs)}`,
+    videoCopy: (f) => studioPath(`/api/projects/${id}/playback?path=${encodeURIComponent(f.path)}&v=${Math.round(f.mtimeMs)}`),
     poster: (f) => (f.kind === 'video' ? media('poster', f.path, Math.round(f.mtimeMs)) : undefined),
     wave: (f) => media('wave', f.path, Math.round(f.mtimeMs)),
     pagePoster: (f) => media('poster', f.path, `${Math.round(f.mtimeMs)}.${tick}`),
@@ -58,7 +59,7 @@ export function useProjectMedia(projectId: string | null): { listing: MediaListi
         setRead({ id: projectId, raw });
         for (const { path, page, version } of mediaProbeTargets(raw, [], 0)) {
           if (page) continue;
-          void mediaFetch(`/api/projects/${encodeURIComponent(projectId)}/media?what=probe&path=${encodeURIComponent(path)}&v=${version}`, undefined, 'background')
+          void mediaFetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=probe&path=${encodeURIComponent(path)}&v=${version}`), undefined, 'background')
             .then((r) => (r.ok ? r.json() : null)).then((probe) => { if (probe && live) factsIn.set(path, factsOfProbe(probe)); }, () => {});
         }
       },

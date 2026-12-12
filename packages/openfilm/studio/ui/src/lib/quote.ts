@@ -6,13 +6,14 @@
  *   const quote = useMediaQuote('video', args, pick);   // asked again half a second after what it is asked for changes
  *   quoteWords(t, quote)                                // "About 30 credits", "Billed by Google", "Free", or ''
  */
+import { studioPath } from '@/lib/studio-location';
 import React from 'react';
 
 export type MediaQuote = { pays: 'credits'; credits?: number; settles?: boolean } | { pays: 'key'; by: string } | { pays: 'free' } | { pays: null };
 
 /** Ask what a run would cost now. */
 export async function quoteMedia(verb: string, args: Record<string, unknown>, pick: { via?: string; model?: string } = {}, signal?: AbortSignal): Promise<MediaQuote> {
-  const res = await fetch('/api/get/quote', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ verb, args, ...pick }) });
+  const res = await fetch(studioPath('/api/get/quote'), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ verb, args, ...pick }) });
   if (!res.ok) return { pays: null };
   return await res.json() as MediaQuote;
 }

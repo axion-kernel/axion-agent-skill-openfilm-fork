@@ -2,6 +2,7 @@
  * Small rules of the Projects page: how long its list is waited for, and when a card asks again for a poster that is
  * still being drawn.
  */
+import { studioPath } from '@/lib/studio-location';
 import type { Project } from '@/api';
 
 /** How long the list is waited for before the page says it could not load it (and offers to try again). */
@@ -13,7 +14,7 @@ export const LIST_WAIT_MS = 15_000;
  * shows its own face. `openedAt` in the address: a film changed while it was open is asked for again.
  */
 export function posterUrl(project: { id: string; coverVersion?: string; openedAt?: number }): string | undefined {
-  const at = `/api/projects/${encodeURIComponent(project.id)}/poster`;
+  const at = studioPath(`/api/projects/${encodeURIComponent(project.id)}/poster`);
   if (project.coverVersion) return `${at}?design=${encodeURIComponent(project.coverVersion)}`;
   return `${at}?v=${encodeURIComponent(String(project.openedAt ?? 0))}`;
 }

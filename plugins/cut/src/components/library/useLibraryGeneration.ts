@@ -1,3 +1,4 @@
+import { studioPath } from 'openfilm/studio/base';
 import React from 'react';
 import { useT } from 'openfilm/studio/react';
 import { assetDropInsert, filmApi, snapToFrame, type PendingDrop, type PictureCut, type StageSize, type TimelineBlock, type TimelineTrack, type TransitionAsk } from '@openfilm/film/page';
@@ -63,7 +64,7 @@ export function useLibraryGeneration(options: Options): GenerationActions {
         if (!speech?.src || !speech.clipId) throw new Error(t('plugin.cut.assetGeneration.speechHint'));
         const path = speech.src.split('#')[0]!;
         await makeMedia(folder, verb, { src: path }, pick);
-        const res = await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/from-subtitles`, {
+        const res = await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/from-subtitles`), {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ name: job.id, clips: [speech.clipId] }),
         });

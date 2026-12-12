@@ -5,6 +5,7 @@
  * from the Community, OpenFilm's own as anyone's (published as @openfilm's); the app holds none. Kept by the
  * Community as a `tutorial`, so their entries are `tutorial:<owner>/<name>` and the API says tutorials.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { wordIn } from './community-words';
 import { communityLive, onCommunityChange, useCommunityIndexEra } from './community-live';
@@ -64,7 +65,7 @@ export class ArticleReadError extends Error {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api/${path}`, init);
+  const res = await fetch(studioPath(`/api/${path}`), init);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ArticleReadError(String((body as { error?: unknown }).error ?? `Studio answered ${res.status}`), res.status);
   return body as T;
@@ -126,14 +127,14 @@ export const tutorialsApi = {
   /** an article as last read here (this run or one before), to show while it is read again; null: never read */
   kept: (owner: string, name: string, lang?: string): CommunityTutorialRead | null => keptArticles.get(articleKey(owner, name, lang))?.value ?? null,
   /** its cover as Studio keeps it: by its version when known, so it is fetched once and kept for good (else read again now and then) */
-  cover: (t: { owner: string; name: string; version?: number | undefined }) => `/api/community/tutorials/${encodeURIComponent(t.owner)}/${encodeURIComponent(t.name)}/cover${t.version ? `?v=${t.version}` : ''}`,
+  cover: (t: { owner: string; name: string; version?: number | undefined }) => studioPath(`/api/community/tutorials/${encodeURIComponent(t.owner)}/${encodeURIComponent(t.name)}/cover${t.version ? `?v=${t.version}` : ''}`),
   /** any picture, kept here as a JPEG until the tutorial is shared: → its id, and where to see it */
   keepPicture: (file: Blob) => call<{ id: string; bytes: number }>('community/tutorial-pictures', { method: 'PUT', body: file, headers: { 'content-type': 'application/octet-stream' } })
-    .then((r) => ({ id: r.id, url: `/api/community/tutorial-pictures/${r.id}` })),
-  pictureUrl: (id: string) => `/api/community/tutorial-pictures/${id}`,
+    .then((r) => ({ id: r.id, url: studioPath(`/api/community/tutorial-pictures/${r.id}`) })),
+  pictureUrl: (id: string) => studioPath(`/api/community/tutorial-pictures/${id}`),
   /** a clip or a sound, kept here as it is until the article is shared: → its id and kind (`mp4`, `mp3`…) */
   keepMedia: (file: File) => call<{ id: string; ext: string; bytes: number }>('community/tutorial-media', { method: 'PUT', body: file, headers: { 'content-type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) } }),
-  mediaUrl: (id: string, ext: string) => `/api/community/tutorial-media/${id}.${ext}`,
+  mediaUrl: (id: string, ext: string) => studioPath(`/api/community/tutorial-media/${id}.${ext}`),
   /** a picture on the web, fetched by Studio and kept as any picture is */
   keepPictureFrom: (url: string) => call<{ id: string; bytes: number }>('community/tutorial-pictures/from', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }),
   share: (request: TutorialRequest) => call<{ job: string }>('community/tutorials', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) }),
@@ -374,7 +375,7 @@ export async function translateLines(lines: readonly string[], language: string,
     /* a batch: at most 60 strings, 12,000 characters (one longer string alone) */
     let end = at, size = 0;
     while (end < lines.length && end - at < 60 && (end === at || size + lines[end]!.length <= 12_000)) { size += lines[end]!.length; end += 1; }
-    const res = await fetch('/api/community/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines: lines.slice(at, end), language }), signal: signal ?? null });
+    const res = await fetch(studioPath('/api/community/translate'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines: lines.slice(at, end), language }), signal: signal ?? null });
     const body = await res.json().catch(() => ({})) as { lines?: unknown; error?: string; code?: string };
     if (!res.ok || !Array.isArray(body.lines)) throw new TranslateError(String(body.error ?? `Studio answered ${res.status}`), typeof body.code === 'string' ? body.code : null);
     out.push(...body.lines.map(String));

@@ -4,6 +4,7 @@
  * one click each (the one it has lit). Motion: how it comes in, moves while shown and goes out, each with its time.
  * Every field paints the picture while dragged or picked and writes when let go, as the inspector's fields do.
  */
+import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 import { Ban, Plus } from 'lucide-react';
 import { useLanguage, useLibraryAdded, useLibraryIndex, useT } from 'openfilm/studio/react';
@@ -101,7 +102,7 @@ export function TextInspector({ host, boxH, commit, motion = true }: { host: Pro
   const addFont = async (file: File) => {
     if (!scope) return;
     setFontProblem(null);
-    const answer = await fetch(`/api/projects/${encodeURIComponent(scope.projectId)}/fonts?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file })
+    const answer = await fetch(studioPath(`/api/projects/${encodeURIComponent(scope.projectId)}/fonts?name=${encodeURIComponent(file.name)}`), { method: 'POST', body: file })
       .catch((e: unknown) => e as Error);
     const body = answer instanceof Response ? await answer.json().catch(() => ({})) as { family?: string; error?: string } : {};
     if (!(answer instanceof Response) || !answer.ok || !body.family) {

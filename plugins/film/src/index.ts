@@ -12,6 +12,7 @@
  *
  * Reading and writing film.html are `openfilm/studio`'s `project(id).film` (`read`, `write`).
  */
+import { studioPath } from 'openfilm/studio/base';
 import React from 'react';
 import { pluginApi, projectCalls } from 'openfilm/studio/base';
 import { addPluginWords, appHost, lookup, projectEvents, provideParts, type Parts, type ProjectRecord as FilmProject } from 'openfilm/studio';
@@ -204,7 +205,7 @@ const communityFilm: Parts['community.film'] = {
     if (path) { await film().post(`${p(projectId)}/community/render/use`, { path }); return; }
     await new Promise<void>((done, fail) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('PUT', `/api/plugins/film/${p(projectId)}/community/render?name=${encodeURIComponent(from.file.name)}`);
+      xhr.open('PUT', studioPath(`/api/plugins/film/${p(projectId)}/community/render?name=${encodeURIComponent(from.file.name)}`));
       xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) onProgress?.(Math.min(0.99, e.loaded / e.total)); };
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) { done(); return; }

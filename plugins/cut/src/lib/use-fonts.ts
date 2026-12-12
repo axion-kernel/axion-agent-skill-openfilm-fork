@@ -6,6 +6,7 @@
  * The project's fonts are set in Studio's own page too (their @font-face rules, under PROJECT_FONT_PREFIX, files on
  * the film's origin), so their rows show their faces.
  */
+import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 
 import {
@@ -24,7 +25,7 @@ let installedInflight: Promise<InstalledFont[]> | null = null;
 
 function loadInstalled(): Promise<InstalledFont[]> {
   if (installedCache) return Promise.resolve(installedCache);
-  installedInflight ??= fetch('/api/fonts')
+  installedInflight ??= fetch(studioPath('/api/fonts'))
     .then((r) => (r.ok ? r.json() : { fonts: [] }))
     .then((body: { fonts?: InstalledFont[] }) => {
       installedCache = body.fonts ?? [];
@@ -81,7 +82,7 @@ function loadProjectFonts(projectId: string, page: string | null, tick: number) 
   const key = `${projectId}\0${page ?? ''}\0${tick}`;
   if (projectAsked?.key === key) return projectAsked.answer;
   const query = page ? `?page=${encodeURIComponent(page)}` : '';
-  const answer = fetch(`/api/projects/${encodeURIComponent(projectId)}/fonts${query}`)
+  const answer = fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/fonts${query}`))
     .then((r) => (r.ok ? r.json() : { fonts: [] }))
     .then((body: { fonts?: ProjectFont[]; page?: PageFonts }) => ({ fonts: body.fonts ?? [], page: body.page ?? null }))
     .catch(() => {

@@ -1,0 +1,9 @@
+version: 2
+runtime: node
+entry: server.mjs
+scope: workspace
+browser: studio
+endpoints:
+  - name: studio
+    mount: prefix-aware
+    ready: /_studio_ready

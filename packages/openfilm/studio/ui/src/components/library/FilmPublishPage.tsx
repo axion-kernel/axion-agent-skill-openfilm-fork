@@ -19,6 +19,7 @@
  *
  * The draft (its words, tags, languages, chapters) is kept on this computer, by project, until it is published.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { BookOpen, Check, ChevronDown, ChevronRight, Circle, CircleAlert, Eye, Loader2, Maximize2, PenLine, RotateCcw, Upload, X } from 'lucide-react';
 import { api, projectEvents } from '@/api';
@@ -87,7 +88,7 @@ const ABOUT_MAX = 300;
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 /** A project's file by its path, as Studio serves its pictures (`what: poster`) and frames. */
-const projectMedia = (projectId: string, path: string, more = '') => `/api/projects/${encodeURIComponent(projectId)}/media?path=${encodeURIComponent(path)}${more}`;
+const projectMedia = (projectId: string, path: string, more = '') => studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?path=${encodeURIComponent(path)}${more}`);
 
 /** The most tags a film has, and the most one runs to. */
 const TAGS_MOST = 8;
@@ -285,7 +286,7 @@ export function FilmPublishPage({ projectId }: { projectId: string }) {
   /* its cover: the project's, or a picture put in its place (the project's cover with it) */
   const [coverAt, setCoverAt] = React.useState(0);
   const [covering, setCovering] = React.useState(false);
-  const poster = `/api/projects/${encodeURIComponent(projectId)}/poster?v=${coverAt}`;
+  const poster = studioPath(`/api/projects/${encodeURIComponent(projectId)}/poster?v=${coverAt}`);
   const setCover = async (file: Blob) => {
     setCovering(true);
     try {

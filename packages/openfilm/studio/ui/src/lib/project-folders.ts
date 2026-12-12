@@ -1,3 +1,4 @@
+import { studioPath } from '@/lib/studio-location';
 /**
  * Folders of the Projects popover: a way to group the list, kept by Studio beside the list itself (nothing moves on
  * disk). A project is in at most one (`folderId`); the top level shows the projects in none.
@@ -25,7 +26,7 @@ export type ListedProject = {
 export type LibrarySort = 'recent' | 'newest' | 'oldest' | 'duration' | 'title';
 
 async function call<T>(path: string, method = 'GET', json?: unknown): Promise<T> {
-  const res = await fetch(`/api/projects/${path}`, {
+  const res = await fetch(studioPath(`/api/projects/${path}`), {
     method,
     ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }),
   });

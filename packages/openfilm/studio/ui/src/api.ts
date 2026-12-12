@@ -6,6 +6,7 @@ import { partsAll } from './studio/parts.ts';
 import { studioHost, type HostWritingModel } from '@/lib/host';
 import { notifyProjectRenamed } from '@/lib/projects-page';
 import { watchStudioVersion } from '@/lib/studio-version';
+import { studioPath } from '@/lib/studio-location';
 
 /** `working`: an agent of the app's chat is working in it right now (it cannot be deleted meanwhile). */
 /** GET /api/version: this Studio's, and npm's latest (null when never learnt; `checking` false: never asked). */
@@ -67,7 +68,7 @@ export async function call<T>(path: string, init: RequestInit & { json?: unknown
   const write = (rest.method ?? 'GET') !== 'GET';
   if (write) writing += 1;
   try {
-    const res = await fetch(`/api/${path}`, {
+    const res = await fetch(studioPath(`/api/${path}`), {
       ...rest,
       headers: json === undefined ? rest.headers : { 'content-type': 'application/json', ...rest.headers },
       body: json === undefined ? rest.body : JSON.stringify(json),
@@ -217,7 +218,7 @@ export const api = {
     call<{ text: string }>(`${p(id)}/agent-write`, { method: 'POST', json: { prompt, inputs, model, attachments } }),
   /** the same, each piece of the words to `onDelta` as the agent writes it; the whole at the end */
   agentWriteStream: async (id: string, prompt: string, inputs: string[], model: HostWritingModel | undefined, attachments: string[], onDelta: (delta: string) => void, signal?: AbortSignal): Promise<{ text: string }> => {
-    const res = await fetch(`/api/${p(id)}/agent-write`, {
+    const res = await fetch(studioPath(`/api/${p(id)}/agent-write`), {
       method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, inputs, model, attachments, stream: true }),
     });
     if (res.status === 401) markLocked();
@@ -268,7 +269,7 @@ export const api = {
    * and aborting it (`signal`) stops it. A run the service's account had too little for throws with `reason: 'balance'`.
    */
   make: async (folder: string, verb: string, args: Record<string, unknown>, pick: { via?: string; model?: string; yes?: boolean }, signal?: AbortSignal) => {
-    const res = await fetch('/api/get', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ folder, verb, args, ...pick }) });
+    const res = await fetch(studioPath('/api/get'), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ folder, verb, args, ...pick }) });
     if (res.status === 401) markLocked();
     const body = await res.json().catch(() => ({})) as { ok?: boolean; text?: string; error?: string; reason?: string };
     if (!res.ok || !body.ok) throw Object.assign(new Error(body.text ?? body.error ?? `Studio answered ${res.status}`), body.reason ? { reason: body.reason } : {});
@@ -338,7 +339,7 @@ export type FolderEvent = { type: 'followed'; file: string | null; rev?: string;
  */
 export function listen(path: string, on: (event: FolderEvent) => void, { onBack, watch = false, gone }: { onBack?: () => void; watch?: boolean; gone?: () => Promise<boolean> } = {}): () => void {
   const inSight = () => document.visibilityState === 'visible';
-  const url = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/${path}${watch ? `?visible=${inSight() ? 1 : 0}` : ''}`;
+  const url = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${studioPath(`/api/${path}`)}${watch ? `?visible=${inSight() ? 1 : 0}` : ''}`;
   const tell = () => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ visible: inSight() })); };
   if (watch) document.addEventListener('visibilitychange', tell);
   let socket: WebSocket | null = null;
@@ -346,7 +347,7 @@ export function listen(path: string, on: (event: FolderEvent) => void, { onBack,
   let again: ReturnType<typeof setTimeout> | null = null;
   const watcher = watch ? watchConnection() : null;
   if (watch) studioVersion ??= watchStudioVersion({
-    version: () => fetch('/api/health', { cache: 'no-store' }).then((r) => r.json()).then((h) => (typeof h?.version === 'string' ? h.version : null)),
+    version: () => fetch(studioPath('/api/health'), { cache: 'no-store' }).then((r) => r.json()).then((h) => (typeof h?.version === 'string' ? h.version : null)),
     idle: () => writing === 0,
     reload: () => location.reload(),
     storage: (() => { try { return sessionStorage; } catch { return null; } })(),
@@ -370,7 +371,7 @@ export function listen(path: string, on: (event: FolderEvent) => void, { onBack,
       lost = true;
       watcher?.down();
       /* refused, not gone: Studio is there but this browser has no key (the stream says no reason, a request does) */
-      if (watch && tries === 0) void fetch('/api/version', { cache: 'no-store' }).then((r) => { if (r.status === 401) markLocked(); }, () => {});
+      if (watch && tries === 0) void fetch(studioPath('/api/version'), { cache: 'no-store' }).then((r) => { if (r.status === 401) markLocked(); }, () => {});
       /* soon at first, then every second: Studio restarting (`openfilm open` starts it afresh) is back within one
          or two, and waits a few for the pages before it */
       again = setTimeout(connect, Math.min(1000, 250 * 2 ** tries++));

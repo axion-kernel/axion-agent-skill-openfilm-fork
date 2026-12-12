@@ -16,6 +16,7 @@
  * Its words are kept on this computer as they are written (CommunityShare useDraft `media:<paths>`, which 作品管理 lists
  * as a draft) until it is published.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { AlertTriangle, AudioLines, Check, FolderPlus, ImagePlus, Loader2, MoreHorizontal, Plus, Settings2, Upload, X } from 'lucide-react';
 import { useLanguage, useT } from '@/i18n';
@@ -247,7 +248,7 @@ export function PackPublishPage({ paths }: { paths: string[] }) {
   const sending = sharing.busy;
   const shownName = profile?.displayName || (me ? makerName(me) : t('articleEditor.you'));
   const square = kind === 'sticker';
-  const picture = (it: Shareable) => (kind === 'sticker' && it.media === 'image' ? `/api/saved/file?path=${enc(it.path)}` : `/api/saved/media?what=poster&path=${enc(it.path)}`);
+  const picture = (it: Shareable) => (kind === 'sticker' && it.media === 'image' ? studioPath(`/api/saved/file?path=${enc(it.path)}`) : studioPath(`/api/saved/media?what=poster&path=${enc(it.path)}`));
   return (
     <div className={page.page} data-community-scroll="" data-pack-publish="">
       <div className={page.bar}>

@@ -6,6 +6,7 @@
  * The editor tells it how to keep an undo step (`configureCaptionTracks`) and is told when a file was written, so
  * the picture reads it again. A file the agent wrote is read again when the folder says it changed (refreshCaptionTracks).
  */
+import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 import { readVtt, withIds, writeVtt, type Vtt } from '@openfilm/film/page';
 import type { OutsideStep } from '../editor/use-film';
@@ -26,7 +27,7 @@ export function configureCaptionTracks(opts: { record: (label: string, step: Out
   written = opts.written;
 }
 
-const base = (projectId: string) => `/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks`;
+const base = (projectId: string) => studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks`);
 
 async function load(projectId: string, src: string): Promise<void> {
   const key = keyOf(projectId, src);

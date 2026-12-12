@@ -4,6 +4,7 @@
  * pane, a subtitle line or words in it, each with the picture its pill shows. Built here from what the editor already knows, so the rules (which
  * clips a range or a box takes in, which frame stands for a clip) are the same wherever the reference comes from.
  */
+import { studioPath } from 'openfilm/studio/base';
 import { stillUrl, type StageBox } from 'openfilm/studio';
 import type { FilmRef } from './film-references.ts';
 import { filmSrcIsStill, parseFilmDocLoc } from './film.ts';
@@ -25,7 +26,7 @@ const CLIP_PEEK_MS = 500;
 
 const sec = (ms: number) => Math.round(ms) / 1000;
 const media = (projectId: string, path: string, ms: number, w: number) =>
-  `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(path)}&ms=${Math.round(ms)}&w=${w}`;
+  studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(path)}&ms=${Math.round(ms)}&w=${w}`);
 
 
 /** Which project a clip's file is in, and which version of it (the frames the server cuts are kept by address). */

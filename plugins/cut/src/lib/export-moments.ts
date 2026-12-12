@@ -5,6 +5,7 @@
  * marker, one every few seconds) only fill the list; the person adds, moves and removes frames from there. What was
  * picked is kept per project in this browser, so the dialog opens on it next time.
  */
+import { studioPath } from 'openfilm/studio/base';
 import { FILM_DOC_FILE, frameAt, frameMs } from '@openfilm/film/page';
 
 export type MomentsKind = 'images' | 'slides' | 'frames';
@@ -14,7 +15,7 @@ export const MOMENTS_MAX: Record<MomentsKind, number> = { images: 500, slides: 2
 
 /** The film drawn at `ms`, `w` px wide, as Studio's server draws it for an export (pageframes.mjs). */
 export function filmFrameUrl(projectId: string, ms: number, w: number): string {
-  return `/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(FILM_DOC_FILE)}&ms=${Math.round(ms)}&w=${Math.round(w)}`;
+  return studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=frame&path=${encodeURIComponent(FILM_DOC_FILE)}&ms=${Math.round(ms)}&w=${Math.round(w)}`);
 }
 
 /** The last frame of a film `totalMs` long. */

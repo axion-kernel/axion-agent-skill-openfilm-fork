@@ -36,6 +36,7 @@
  * that film, so what changes there changes here; double-clicked it is shown. One that holds the timeline shown, at any
  * depth, does not go in (a film in itself never ends).
  */
+import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { Menu as MenuIcon, Plus } from 'lucide-react';
@@ -64,7 +65,7 @@ const warmed = new Map<string, number>();
 function warm(projectId: string) {
   if (Date.now() - (warmed.get(projectId) ?? 0) < 60_000) return;
   warmed.set(projectId, Date.now());
-  const at = `/api/projects/${encodeURIComponent(projectId)}`;
+  const at = studioPath(`/api/projects/${encodeURIComponent(projectId)}`);
   for (const path of [at, `${at}/files`]) void fetch(path).catch(() => {});
 }
 
@@ -305,7 +306,7 @@ export function useTimelines(projectId: string, onError: (message: string) => vo
     for (const timeline of list) {
       if (!nestable(timeline)) continue;
       const src = srcFor(timeline);
-      void fetch(`/api/projects/${encodeURIComponent(projectId)}/media?what=probe&path=${encodeURIComponent(src)}`).then((r) => (r.ok ? r.json() : null), () => null).then((probe) => {
+      void fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=probe&path=${encodeURIComponent(src)}`)).then((r) => (r.ok ? r.json() : null), () => null).then((probe) => {
         if (!live || !probe) return;
         const item: TimelineItem = { path: src, name: timelineLabel(t, timeline), kind: 'mg', dir: '', size: 0, mtimeMs: 0, ...factsOfProbe(probe) };
         setFacts((was) => new Map(was).set(src, item));

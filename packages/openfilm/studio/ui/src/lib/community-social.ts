@@ -6,6 +6,7 @@
  *
  * One store for the whole page: a like given on an item's page shows on its card at once.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import type { Example } from './project-sources';
 import { askedToSignIn, requireAccount } from './sign-in-gate';
@@ -32,7 +33,7 @@ export class SocialError extends Error {
 }
 
 async function call<T>(path: string, method = 'GET', json?: unknown): Promise<T> {
-  const res = await fetch(`/api/community/${path}`, { method, ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }) });
+  const res = await fetch(studioPath(`/api/community/${path}`), { method, ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }) });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new SocialError(String(body.error ?? `Studio answered ${res.status}`), typeof body.code === 'string' ? body.code : null);
   return body as T;
@@ -240,7 +241,7 @@ export const commentsApi = {
   },
   /** a picture for a comment, given to the Community now (made a JPEG first): its SHA-256, which the comment names, and where it is seen */
   keepPicture: async (file: Blob) => {
-    const res = await fetch('/api/community/comment-pictures', { method: 'PUT', body: file, headers: { 'content-type': 'application/octet-stream' } });
+    const res = await fetch(studioPath('/api/community/comment-pictures'), { method: 'PUT', body: file, headers: { 'content-type': 'application/octet-stream' } });
     const body = await res.json().catch(() => ({})) as { picture?: { sha256: string; url: string }; error?: string; code?: string };
     if (!res.ok || !body.picture) throw new SocialError(String(body.error ?? `Studio answered ${res.status}`), typeof body.code === 'string' ? body.code : null);
     return body.picture;

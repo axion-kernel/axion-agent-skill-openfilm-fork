@@ -12,6 +12,7 @@
  * own `::cue(#c3)`. A track's look from before (plain CSS: `font`, `color`…) is read as the variables and given up
  * for them once changed. The size is a share of the frame's short side, shown as a % of it.
  */
+import { studioPath } from 'openfilm/studio/base';
 import React from 'react';
 import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Languages, Loader2, Plus, RotateCcw, Scissors, Search, Trash2, Underline, X } from 'lucide-react';
 import { CAPTION_DEFAULTS, captionLookSet, captionPresetOf, captionPresetSet, cuePlain, cueRule, cueSettings, FILM_SUBTITLE_LANGUAGES, FILM_SUBTITLE_LOOKS, fromInspector, LOOK_VARS, lookDecls, PLAIN, removeCues, setCueRule, setCueSettings, setCueText, splitCueAtWords, TEXT_DEFAULTS, textVars, textWords, toInspector, varsOf, withSettings, WORDS_AT, type Vtt } from '@openfilm/film/page';
@@ -461,7 +462,7 @@ function Translate({ projectId, src, onTranslated, className }: {
   const nameOf = (code: string) => named?.of(code) ?? FILM_SUBTITLE_LANGUAGES.find((item) => item.code === code)?.native ?? code;
   const run = async (language: string) => {
     setState({ busy: language, error: null, connect: false });
-    const res = await fetch(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/translate`, {
+    const res = await fetch(studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/caption-tracks/translate`), {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ src, language }),
     }).catch(() => null);
     const body = await res?.json().catch(() => ({})) as { src?: string; error?: string; code?: string } | undefined;

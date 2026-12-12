@@ -4,6 +4,7 @@
  * Studio run from source with none (what needs it is not offered then, rather than failing); `offline`, none reached
  * (asked again when the window comes back to the front); `checking` until Studio said.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 
 export type CommunityService = 'checking' | 'available' | 'unavailable' | 'offline';
@@ -13,7 +14,7 @@ let asking: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 function ask(): Promise<void> {
-  asking ??= fetch('/api/community/service').then((r) => r.json()).then((body: { state?: unknown }) => {
+  asking ??= fetch(studioPath('/api/community/service')).then((r) => r.json()).then((body: { state?: unknown }) => {
     const next = body.state === 'available' || body.state === 'unavailable' || body.state === 'offline' ? body.state : 'offline';
     if (next !== state) { state = next; for (const l of listeners) l(); }
   }, () => {

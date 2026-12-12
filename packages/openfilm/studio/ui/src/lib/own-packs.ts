@@ -5,6 +5,7 @@
  *
  * Read again whenever the library changes (lib/saved refreshSaved), so every place showing them follows.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { refreshSaved, SAVED, useSavedRevision } from './saved';
 
@@ -36,7 +37,7 @@ async function read(revision: number) {
   if (readAt === revision) return;
   readAt = revision;
   try {
-    const response = await fetch('/api/saved/packs', { cache: 'no-store' });
+    const response = await fetch(studioPath('/api/saved/packs'), { cache: 'no-store' });
     if (!response.ok) return;
     packs = ((await response.json()) as { packs?: OwnPack[] }).packs ?? [];
     for (const fn of listeners) fn();
@@ -62,7 +63,7 @@ export const inOwnPacks = (path: string) => path === OWN_PACKS || path.startsWit
 export const inOwnPacksRel = (rel: string) => inOwnPacks(`${SAVED}/${rel}`);
 
 async function send(body: unknown) {
-  const response = await fetch('/api/saved/packs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await fetch(studioPath('/api/saved/packs'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const value = await response.json().catch(() => ({})) as { id?: string; path?: string; error?: string };
   if (!response.ok) throw new Error(value.error ?? `Studio answered ${response.status}`);
   return value;

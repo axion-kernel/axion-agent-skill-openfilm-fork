@@ -4,6 +4,7 @@
  *
  * Kept free of React and of `@/` imports so the editor's tests can import it as it is.
  */
+import { studioPath } from 'openfilm/studio/base';
 import { parseFilmSubtitleStyle } from '../../server/film-subtitle.mjs';
 import type { FilmSubtitleCue, FilmSubtitleStyle } from '../../server/film-subtitle.mjs';
 
@@ -42,7 +43,7 @@ export type FilmCaptions = {
   untranscribed: string[];
 };
 
-const subtitlesApi = (projectId: string, rest: string) => `/api/plugins/film/projects/${encodeURIComponent(projectId)}/${rest}`;
+const subtitlesApi = (projectId: string, rest: string) => studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/${rest}`);
 
 export async function fetchFilmCaptions(projectId: string, signal?: AbortSignal): Promise<FilmCaptions> {
   const res = await fetch(subtitlesApi(projectId, 'captions'), { signal });

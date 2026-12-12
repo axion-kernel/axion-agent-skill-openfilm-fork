@@ -134,8 +134,12 @@ export const workbenchInputs = (): Record<string, string> => ({
  * entry's exports (`preserveEntrySignatures: 'exports-only'`): it is imported by name, from outside the build.
  */
 export function workbenchImportMap(): Plugin {
+  let base = '/';
   return {
     name: 'openfilm-import-map',
+    configResolved(config) {
+      base = config.base;
+    },
     /* before Vite's own resolving: the `openfilm` package exports `./studio` too (Studio's server, for the desktop app),
        which is not what a page module means by `openfilm/studio` */
     enforce: 'pre',
@@ -160,20 +164,20 @@ export function workbenchImportMap(): Plugin {
         for (const [name, { withPage }] of workbenches()) {
           const chunk = Object.values(bundle).find((c) => c.type === 'chunk' && c.isEntry && c.name === `workbench-${name}`);
           if (chunk?.type !== 'chunk') continue;
-          imports[`openfilm/workbench/${name}`] = `/${chunk.fileName}`;
+          imports[`openfilm/workbench/${name}`] = `${base}${chunk.fileName}`;
           /* a workbench is loaded by its name, not by the editor's own modules: its styles (and those of what it
              imports that the page has not linked) are the page's from the start, after the editor's, as when they
              were part of it; the code of one put in the page with it is fetched with the page's */
           for (const css of stylesOf(chunk.fileName, new Set())) {
             if (linked.has(css) || html.includes(`/${css}"`)) continue;
             linked.add(css);
-            tags.push({ tag: 'link', attrs: { rel: 'stylesheet', crossorigin: true, href: `/${css}` }, injectTo: 'head' });
+            tags.push({ tag: 'link', attrs: { rel: 'stylesheet', crossorigin: true, href: `${base}${css}` }, injectTo: 'head' });
           }
-          if (withPage) tags.push({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${chunk.fileName}` }, injectTo: 'head' });
+          if (withPage) tags.push({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `${base}${chunk.fileName}` }, injectTo: 'head' });
         }
         for (const [named, [entry]] of Object.entries(SHARED)) {
           const chunk = Object.values(bundle).find((c) => c.type === 'chunk' && c.isEntry && c.name === entry);
-          if (chunk?.type === 'chunk') imports[named] = `/${chunk.fileName}`;
+          if (chunk?.type === 'chunk') imports[named] = `${base}${chunk.fileName}`;
         }
         /* before any module of the page: a map read after one has loaded is not used */
         return [{ tag: 'script', attrs: { type: 'importmap' }, children: JSON.stringify({ imports }), injectTo: 'head-prepend' }, ...tags];

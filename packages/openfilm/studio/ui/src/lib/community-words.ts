@@ -4,6 +4,7 @@
  * translated, and its description, title and description in each. What the person reads is their language's, with
  * the way back to the author's own words when OpenFilm translated it; 作品管理 writes them (`wordsApi`).
  */
+import { studioPath } from '@/lib/studio-location';
 import { SourceError } from './project-sources';
 
 export interface Words {
@@ -38,7 +39,7 @@ export interface WorkWords {
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/${path}`, init);
+  const res = await fetch(studioPath(`/api/${path}`), init);
   const body = await res.json().catch(() => ({})) as { error?: string; code?: string } & T;
   if (!res.ok) throw new SourceError(String(body.error ?? `Studio answered ${res.status}`), res.status, typeof body.code === 'string' ? body.code : null);
   return body;

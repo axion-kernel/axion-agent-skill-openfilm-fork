@@ -10,6 +10,7 @@
  * The article it goes with (lib/film-readme), one of the person's posts or any post's link, is kept in the same file
  * and set among the page's 更多 (ArticleLink); 写一篇新文章 opens the article editor.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { Check, FileText, Link2, Loader2, PenLine } from 'lucide-react';
 import { useLanguage, useT } from '@/i18n';
@@ -28,12 +29,12 @@ import styles from './FilmPublishParts.module.css';
 const ArticleBlockEditor = React.lazy(() => import('./ArticleBlockEditor'));
 
 /** A project's file by its path, as Studio serves its pictures (`what: poster`). */
-const projectMedia = (projectId: string, path: string) => `/api/projects/${encodeURIComponent(projectId)}/media?path=${encodeURIComponent(path)}&what=poster`;
+const projectMedia = (projectId: string, path: string) => studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?path=${encodeURIComponent(path)}&what=poster`);
 
 /** A project's README.md as the publish page holds it: read, written, saved; its large window open or not. */
 export function useFilmReadme(projectId: string, onText: (text: string) => void) {
   const t = useT();
-  const base = `/api/projects/${encodeURIComponent(projectId)}`;
+  const base = studioPath(`/api/projects/${encodeURIComponent(projectId)}`);
   const [kept, setKept] = React.useState<{ path: string; text: string; rev: string | null } | null>(null);
   const [text, setText] = React.useState('');
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -132,7 +133,7 @@ export function ArticleLink({ readme }: { readme: FilmReadme }) {
 /** The 说明 in a large window: the article editor (or Markdown), as wide as a page reads, saved as it is written. */
 export function ReadmeWindow({ projectId, body, saving, onBody, onClose }: { projectId: string; body: string; saving: boolean; onBody: (next: string) => void; onClose: () => void }) {
   const t = useT();
-  const base = `/api/projects/${encodeURIComponent(projectId)}`;
+  const base = studioPath(`/api/projects/${encodeURIComponent(projectId)}`);
   /* HTML in it (outside code): the editor would not keep it, so it is written as Markdown */
   const html = /(^|\n)[^`\n]*<\/?[a-zA-Z][^>]*>/.test(body.replace(/```[\s\S]*?```/g, ''));
   const [mode, setMode] = React.useState<'editor' | 'markdown'>(html ? 'markdown' : 'editor');

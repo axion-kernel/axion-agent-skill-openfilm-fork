@@ -17,6 +17,7 @@
  *                   to a collection, tags, add to this film;
  *   at its right    the file picked, or what is done to several at once (library/LibraryInspector).
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import {
   ArrowUpDown, ChevronRight, Shapes, FileQuestion, Hash, Blocks, Link2, ListFilter, Package, Plus, Sparkles, Star, Trash2, Upload, X, LayoutGrid, Clock, Plug, BookOpenText, ChevronDown, GripVertical, List, PanelRight, Folders, FolderPlus, FolderSymlink, FolderOpen,
@@ -117,7 +118,7 @@ const TAGS_SHOWN = 10;
 async function pick(title: string, folder: boolean): Promise<string[] | 'no-dialog'> {
   if (folder && studioHost?.folders?.pick) { const path = await studioHost.folders.pick({ title }); return path ? [path] : []; }
   if (!folder && studioHost?.folders?.pickFiles) return studioHost.folders.pickFiles({ title });
-  const res = await fetch(folder ? '/api/pick-folder' : '/api/pick-files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title }) });
+  const res = await fetch(folder ? studioPath('/api/pick-folder') : studioPath('/api/pick-files'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title }) });
   if (res.status === 501) return 'no-dialog';
   if (!res.ok) return [];
   const answer = await res.json().catch(() => ({})) as { path?: unknown; paths?: unknown };

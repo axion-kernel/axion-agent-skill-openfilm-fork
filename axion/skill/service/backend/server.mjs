@@ -1,0 +1,39 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
+
+const data = process.env.AXION_SKILL_DATA_DIR;
+const handshake = process.env.AXION_SERVICE_HANDSHAKE;
+const token = process.env.AXION_SERVICE_TOKEN;
+if (!data || !isAbsolute(data) || !handshake || !isAbsolute(handshake) || !token) {
+  throw new Error('OpenFilm Studio must be started by the UserService runtime');
+}
+
+for (const [name, folder] of Object.entries({
+  OPENFILM_HOME: 'studio', OPENFILM_SHARED_HOME: 'shared', OPENFILM_LIBRARY: 'projects',
+  OPENFILM_SAVED: 'saved', OPENFILM_EXPORTS: 'exports',
+})) {
+  const path = join(data, folder);
+  await mkdir(path, { recursive: true, mode: 0o700 });
+  process.env[name] = path;
+}
+process.env.OPENFILM_NO_BROWSER = '1';
+process.env.OPENFILM_NO_UPDATE_CHECK = '1';
+
+const { forwardedBrowserMount, startStudio } = await import('openfilm/server');
+const studio = await startStudio({ port: 0, advertise: true, stays: true, readinessToken: token, browserMount: forwardedBrowserMount });
+const temporary = `${handshake}.${randomUUID()}.tmp`;
+try {
+  await writeFile(temporary, JSON.stringify({
+    pid: process.pid, token, endpoints: [{ name: 'studio', url: studio.origin }],
+  }), { flag: 'wx', mode: 0o600 });
+  await rename(temporary, handshake);
+} catch (error) {
+  await rm(temporary, { force: true });
+  await studio.close();
+  throw error;
+}
+
+const stop = () => { void studio.close().catch(error => { console.error(error); process.exitCode = 1; }); };
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);

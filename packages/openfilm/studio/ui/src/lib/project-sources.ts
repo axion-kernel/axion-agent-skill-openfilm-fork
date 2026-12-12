@@ -11,6 +11,7 @@
  *   GET  /api/skills?project=<id>   → { skills } (the project's, the person's own, the official ones)
  *   POST /api/projects/:id/locate { path } → { project }
  */
+import { studioPath } from '@/lib/studio-location';
 import { refreshPlugins, type PluginExample, type PluginTab, type Profile } from './plugins.ts';
 import type { Featured } from './community-featured.ts';
 import type { BlockDecl } from '../../../../src/plugin-blocks.mjs';
@@ -194,7 +195,7 @@ export class SourceError extends Error {
 }
 
 async function call<T>(path: string, method = 'GET', json?: unknown, timeout?: number): Promise<T> {
-  const res = await fetch(`/api/${path}`, {
+  const res = await fetch(studioPath(`/api/${path}`), {
     method,
     ...(timeout ? { signal: AbortSignal.timeout(timeout) } : {}),
     ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }),
@@ -294,7 +295,7 @@ export const sourcesApi = {
   exampleKept: (id: string) => call<{ kept: ExampleKept[] }>(`examples/${encodeURIComponent(id)}/kept`).then((r) => r.kept),
   /** the film an example renders to, to play on its page: its address here, or null when it has none (fetched with its folder) */
   exampleVideo: (id: string) => call<{ path: string | null }>(`examples/${encodeURIComponent(id)}/video`)
-    .then((r) => (r.path ? `/api/examples/${encodeURIComponent(id)}/files/${r.path.split('/').map(encodeURIComponent).join('/')}` : null)),
+    .then((r) => (r.path ? studioPath(`/api/examples/${encodeURIComponent(id)}/files/${r.path.split('/').map(encodeURIComponent).join('/')}`) : null)),
   /** an example's description, the README.md at its top (null: it has none), fetched with its folder; its pictures are its files */
   exampleReadme: (id: string) => call<{ readme: { path: string; text: string } | null }>(`examples/${encodeURIComponent(id)}/readme`).then((r) => r.readme),
   /** its 说明 in `language` when it was written in it too (README.zh-CN.md), else its own; which languages it was written in */
@@ -302,7 +303,7 @@ export const sourcesApi = {
     `examples/${encodeURIComponent(id)}/readme${language ? `?lang=${encodeURIComponent(language)}` : ''}`,
   ),
   /** where an example's file is fetched from here (a picture its description shows) */
-  exampleFileUrl: (id: string, path: string) => `/api/examples/${encodeURIComponent(id)}/files/${path.split('/').map(encodeURIComponent).join('/')}`,
+  exampleFileUrl: (id: string, path: string) => studioPath(`/api/examples/${encodeURIComponent(id)}/files/${path.split('/').map(encodeURIComponent).join('/')}`),
   skills: (projectId?: string | null) => {
     const key = projectId ?? '', revision = (skillReads.get(key) ?? 0) + 1;
     skillReads.set(key, revision);
@@ -394,7 +395,7 @@ export const sourcesApi = {
   },
   /** where a picture or recording a skill's README shows is fetched from here (a path in its folder) */
   skillFileUrl: (uid: string, path: string, projectId?: string | null) =>
-    `/api/skills/${encodeURIComponent(uid)}/files/${path.split('/').map(encodeURIComponent).join('/')}${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`,
+    studioPath(`/api/skills/${encodeURIComponent(uid)}/files/${path.split('/').map(encodeURIComponent).join('/')}${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`),
   /** a skill as a person reviews it before letting it in: its SKILL.md whole and its files */
   skillText: (uid: string, projectId?: string | null) =>
     call<{ text: string; files: Array<{ path: string; size: number }>; more: number }>(`skills/${encodeURIComponent(uid)}/text${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`),

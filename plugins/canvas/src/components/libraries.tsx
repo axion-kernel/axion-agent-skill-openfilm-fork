@@ -3,6 +3,7 @@
  * history of what its making nodes made (this project's or every project's, by kind), and the libraries — characters
  * (lib/canvas-library), styles and effects — whose cards go onto the board.
  */
+import { studioPath } from 'openfilm/studio/base';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { AudioLines, Box, ChevronLeft, Clock, FileX2, Film, Heart, Image as ImageIcon, Mountain, PenLine, Plus, Search, Sparkles, Trash2, Upload, UserRound, X } from 'lucide-react';
@@ -99,7 +100,7 @@ export function HistoryModal({ projectId, uploads, onAdd, onClose }: {
     ? (made ?? []).map((m) => ({
       key: `${m.project ?? ''}|${m.path}`, path: m.path, media: mediaOfMade(m), made: m,
       url: m.make === 'video'
-        ? `/api/projects/${encodeURIComponent(m.project ?? projectId)}/media?what=poster&path=${encodeURIComponent(m.path)}`
+        ? studioPath(`/api/projects/${encodeURIComponent(m.project ?? projectId)}/media?what=poster&path=${encodeURIComponent(m.path)}`)
         : canvasApi.canvasMadeFile(projectId, m),
     }))
     : uploads.map((u) => ({ key: u.path, path: u.path, media: u.media, url: u.url, made: null as CanvasMade | null }));

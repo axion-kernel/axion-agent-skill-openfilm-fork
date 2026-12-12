@@ -20,6 +20,7 @@
  * The activity is the OpenFilm account's in use (lib/community-profiles): another switched to, what was told of the
  * one before goes and the new one's is read; which reviews were seen is kept per account.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { shareApi, type Submission } from './community-share';
 import { currentAccount, onAccountChange } from './community-profiles';
@@ -58,7 +59,7 @@ const LAST_SHAPE = 1;
 const TOLD: readonly Submission['state'][] = ['approved', 'declined', 'rejected', 'failed'];
 
 async function call<T>(path: string, method = 'GET', json?: unknown): Promise<T> {
-  const res = await fetch(`/api/community/${path}`, { method, ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }) });
+  const res = await fetch(studioPath(`/api/community/${path}`), { method, ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }) });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(String(body.error ?? `Studio answered ${res.status}`));
   return body as T;

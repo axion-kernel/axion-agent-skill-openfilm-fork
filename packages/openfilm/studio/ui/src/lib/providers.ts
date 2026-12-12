@@ -4,6 +4,7 @@
  * Studio's server keeps the keys (studio/server/keys.mjs): this page sends a key once, when it is added, and only ever
  * gets back where a key comes from and its last four characters.
  */
+import { studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { studioHost } from './host.ts';
 import { currentLanguage, lookup, useLanguage, type Language } from '../i18n/index.ts';
@@ -186,7 +187,7 @@ export function dashscopeKey(address: string, key: string): string | null {
   try {
     const url = new URL(base.includes('://') ? base : `https://${base}`);
     if (url.protocol !== 'https:' || url.port || url.username || url.password || url.search || url.hash
-        || !['', '/api/v1'].includes(url.pathname.replace(/\/+$/, ''))) return null;
+        || !['', studioPath('/api/v1')].includes(url.pathname.replace(/\/+$/, ''))) return null;
     return `${url.hostname}:${token}`;
   } catch {
     return null;
@@ -209,7 +210,7 @@ export const SERVICE_VERBS: ProviderVerb[] = ['tts', 'sts', 'music', 'sfx', 'asr
 export const PROVIDER_SITES: Readonly<Record<string, string>> = { openfilm: 'openfilm.dev' };
 
 async function call<T = ProvidersState>(path: string, init?: { method?: string; json?: unknown; signal?: AbortSignal }): Promise<T> {
-  const res = await fetch(`/api/providers${path}`, {
+  const res = await fetch(studioPath(`/api/providers${path}`), {
     method: init?.method ?? 'GET',
     cache: 'no-store',
     signal: init?.signal,

@@ -4,6 +4,7 @@
  * Community's reviewers, who answer within a working day. In place of a letter to support, which told nobody anything back.
  * No one signed in: the sign-in window asks first (lib/sign-in-gate), this one opening once they are.
  */
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Flag, X } from 'lucide-react';
@@ -17,7 +18,7 @@ type Reason = (typeof REASONS)[number];
 const MAKER_REASONS: readonly Reason[] = ['impersonation', 'harmful', 'rights', 'spam', 'other'];
 
 async function send(body: { id: string; comment?: string; reason: Reason; note?: string }): Promise<void> {
-  const res = await fetch('/api/community/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch(studioPath('/api/community/reports'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const said = await res.json().catch(() => ({})) as { error?: string; code?: string };
   if (!res.ok) throw Object.assign(new Error(said.error ?? `Studio answered ${res.status}`), { code: said.code ?? null });
 }

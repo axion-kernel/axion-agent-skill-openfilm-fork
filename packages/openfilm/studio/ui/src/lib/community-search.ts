@@ -1,3 +1,4 @@
+import { studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { byIds } from './community-feed.ts';
 
@@ -18,7 +19,7 @@ export function useCommunitySearch(term: string) {
     const request = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/community/search?${new URLSearchParams({ q: term })}`, { signal: request.signal });
+        const res = await fetch(studioPath(`/api/community/search?${new URLSearchParams({ q: term })}`), { signal: request.signal });
         if (!res.ok) throw new Error(String(res.status));
         const matches: CommunityMatches = await res.json();
         /* films it found past what the Community's index carries, read so the results show them (lib/community-feed) */

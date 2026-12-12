@@ -1,3 +1,4 @@
+import { studioPath } from '@/lib/studio-location';
 
 export interface AssetUse {
   id: string;
@@ -19,9 +20,9 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 
 export const assetLibrary = {
   add: (projectId: string, path: string, mode: 'copy' | 'link') =>
-    call(`/api/projects/${encodeURIComponent(projectId)}/library/add`, 'POST', { path, mode }),
+    call(studioPath(`/api/projects/${encodeURIComponent(projectId)}/library/add`), 'POST', { path, mode }),
   usage: (path: string) =>
-    call<{ projects: AssetUse[] }>(`/api/saved/usage?path=${encodeURIComponent(path)}`).then(
+    call<{ projects: AssetUse[] }>(studioPath(`/api/saved/usage?path=${encodeURIComponent(path)}`)).then(
       (result) => result.projects,
     ),
 };

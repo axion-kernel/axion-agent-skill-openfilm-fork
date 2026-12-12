@@ -4,6 +4,7 @@
  * `saved/take` with an `openfilm/` path); a look is written into the picked clips' style; a fade is one of the
  * timeline's transitions (lib/transitions), put on a cut.
  */
+import { studioPath } from '@/lib/studio-location';
 import React from 'react';
 import type { Language } from '../i18n';
 import type { ResourceDragItem } from './resource-drag';
@@ -113,7 +114,7 @@ export interface LibraryIndex {
  * fetched and copied into a new folder named after it, the pack then added. Resolves to the folder's place.
  */
 export async function savePack(id: string, lang: string): Promise<string> {
-  const response = await fetch('/api/library/packs/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pack: id, lang }) });
+  const response = await fetch(studioPath('/api/library/packs/save'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pack: id, lang }) });
   const body = await response.json().catch(() => ({})) as { path?: string; error?: string };
   if (!response.ok || !body.path) throw new Error(body.error ?? 'failed');
   added = [...new Set([...(added ?? []), id])];
@@ -183,7 +184,7 @@ onParts(() => {
 
 function readIndex(): Promise<LibraryIndex | null> {
   if (index && Date.now() - readAt < 60_000) return Promise.resolve(index);
-  reading ??= fetch('/api/library', { cache: 'no-store' })
+  reading ??= fetch(studioPath('/api/library'), { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((body: LibraryIndex | null) => {
       if (body && Array.isArray(body.items)) {
@@ -283,7 +284,7 @@ export function defaultTextWords(): string {
 import { libraryUrl } from './library-url.ts';
 export { libraryUrl };
 /** A page of the library, served as a page (for a try over the viewer's picture). */
-export const pageUrl = (item: LibraryItem): string => `/api/library/pages/${`${item.id}/files/${item.src ?? ''}`.split('/').map(encodeURIComponent).join('/')}`;
+export const pageUrl = (item: LibraryItem): string => studioPath(`/api/library/pages/${`${item.id}/files/${item.src ?? ''}`.split('/').map(encodeURIComponent).join('/')}`);
 /* a media picture is its own poster */
 export const posterUrl = (item: LibraryItem): string => libraryUrl(item.poster ?? (item.kind === 'file' && item.media === 'image' ? item.id : `${item.id}/poster.jpg`));
 export const previewUrl = (item: LibraryItem): string => libraryUrl(`${item.id}/preview.mp4`);
@@ -335,7 +336,7 @@ export function useLibraryFavorites(): readonly string[] {
   );
   React.useEffect(() => {
     if (favorites) return;
-    void fetch('/api/library/favorites', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).then((body: { ids?: string[] } | null) => {
+    void fetch(studioPath('/api/library/favorites'), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).then((body: { ids?: string[] } | null) => {
       if (body && Array.isArray(body.ids)) { favorites = body.ids; tellStarred(); }
     });
   }, []);
@@ -360,7 +361,7 @@ const tellHere = () => { hereTick += 1; for (const fn of hereSeen) fn(); };
 export function askHere(ids: readonly string[]): void {
   const fresh = ids.filter((id) => !asked.has(id));
   if (!fresh.length) return;
-  const check = fetch('/api/library/missing', {
+  const check = fetch(studioPath('/api/library/missing'), {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: fresh }), signal: AbortSignal.timeout(3000),
   })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null)
@@ -389,7 +390,7 @@ export function fetchLibraryItem(id: string): Promise<boolean> {
     failed.delete(id);
     tellHere();
     try {
-      const r = await fetch('/api/library/fetch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+      const r = await fetch(studioPath('/api/library/fetch'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
       const ok = r.ok && Boolean(((await r.json()) as { ok?: boolean }).ok);
       if (ok) heardHere(id); else failed.add(id);
       return ok;
@@ -470,7 +471,7 @@ export function useLibraryAdded(): readonly string[] {
   );
   React.useEffect(() => {
     if (added) return;
-    void fetch('/api/library/added', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).then((body: { ids?: string[] } | null) => {
+    void fetch(studioPath('/api/library/added'), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).then((body: { ids?: string[] } | null) => {
       if (body && Array.isArray(body.ids)) { added = body.ids; tellAdded(); }
     });
   }, []);
@@ -483,7 +484,7 @@ export function setAdded(id: string, on: boolean): void {
   if (had.includes(id) === on) return;
   added = on ? [...had, id] : had.filter((x) => x !== id);
   tellAdded();
-  void fetch('/api/library/added', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: added }) })
+  void fetch(studioPath('/api/library/added'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: added }) })
     .then((r) => (r.ok ? r.json() : null))
     .then((body: { ids?: string[] } | null) => { if (body && Array.isArray(body.ids)) { added = body.ids; tellAdded(); } });
 }
@@ -504,7 +505,7 @@ export function toggleFavorite(id: string): void {
   const had = favorites ?? [];
   favorites = had.includes(id) ? had.filter((x) => x !== id) : [...had, id];
   tellStarred();
-  void fetch('/api/library/favorites', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: favorites }) })
+  void fetch(studioPath('/api/library/favorites'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: favorites }) })
     .then((r) => (r.ok ? r.json() : null))
     .then((body: { ids?: string[] } | null) => { if (body && Array.isArray(body.ids)) { favorites = body.ids; tellStarred(); } });
 }

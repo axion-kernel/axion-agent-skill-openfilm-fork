@@ -21,6 +21,7 @@ import { ProjectsPopover } from './components/ProjectsLibrary';
 import { DesktopHome } from './shell/desktop-home';
 import { studioHost } from './lib/host';
 import { go, KEEP_MAX, keepPages, keptPages } from './lib/navigate';
+import { studioRoute } from './lib/studio-location';
 import { pageFront } from './lib/page-front';
 import { WhatsNew } from './components/WhatsNew';
 import { sourcesApi } from './lib/project-sources';
@@ -35,7 +36,7 @@ export function App() {
   /* the app's tabs, when Studio is a tab of an app's window */
   const tabs = studioHost?.tabs ?? null;
   /* the address is told by `popstate`, the browser's own and lib/navigate's `go` */
-  const [path, setPath] = useState(location.pathname);
+  const [path, setPath] = useState(() => studioRoute());
 
   /* the examples and skills, read as Studio opens: a gallery opened later shows them at once */
   useEffect(() => { sourcesApi.preload(); }, []);
@@ -52,8 +53,9 @@ export function App() {
   const projectsPage = path === '/projects';
 
   useEffect(() => {
-    const onPop = () => setPath(location.pathname);
+    const onPop = () => setPath(studioRoute());
     window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
     /* `openfilm open` while this page is open: show the project it opened (with tabs, the app says which tab does) */
     const stop = listen('events', (event) => {
       if (event.type === 'project-cover') { notifyProjectCoverChanged(event.projectId); return; }
@@ -62,7 +64,7 @@ export function App() {
       if (event.type !== 'open' || studioHost?.windows?.self) return;
       if (tabs) tabs.openRequest(event.to); else go(event.to);
     }, { watch: true });
-    return () => { window.removeEventListener('popstate', onPop); stop(); };
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); stop(); };
   }, []);
 
   /* no project in the address: the one opened last that is still there, else the Projects window (`none`); with

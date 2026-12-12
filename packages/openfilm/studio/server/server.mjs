@@ -227,9 +227,9 @@ const HIDDEN_SPREAD_MS = 30_000;
  * its memory only: run.json names the agents' key (projects.mjs agentKeyOf, `keyKind: 'agent'`), so no file holds a
  * key to the person's say. `release`: an app's own processes in a project folder (its agent between turns) let go of
  * it, before the folder is renamed. `openPath`: a project file opened in its app (`played`), or shown in the file manager. Resolves once both servers listen.
- * @param {{ port?: number, key?: string, openBrowser?: (url: string) => void, openPath?: (file: string, played: boolean) => void, advertise?: boolean, onQuit?: () => void, stays?: boolean, editorDir?: string, working?: () => string[], askAgent?: import('./get.mjs').AskAgent, indexMedia?: boolean, sealer?: import('./keys.mjs').Sealer, keepKey?: boolean, release?: (path: string) => Promise<void> }} [options]
+ * @param {{ port?: number, key?: string, openBrowser?: (url: string) => void, openPath?: (file: string, played: boolean) => void, advertise?: boolean, onQuit?: () => void, stays?: boolean, editorDir?: string, working?: () => string[], askAgent?: import('./get.mjs').AskAgent, indexMedia?: boolean, sealer?: import('./keys.mjs').Sealer, keepKey?: boolean, release?: (path: string) => Promise<void>, browserMount?: (request: Req) => import('./public-browser.mjs').PublicBrowserMount | null, readinessToken?: string }} [options]
  */
-export async function startStudio({ port = 4747, key, openBrowser = systemBrowser, openPath = (/** @type {string} */ file, /** @type {boolean} */ played) => (played ? openFile : reveal)(file), advertise = false, onQuit, stays = false, editorDir = EDITOR_DIR, working = () => [], askAgent, indexMedia = false, sealer, keepKey = false, release } = {}) {
+export async function startStudio({ port = 4747, key, openBrowser = systemBrowser, openPath = (/** @type {string} */ file, /** @type {boolean} */ played) => (played ? openFile : reveal)(file), advertise = false, onQuit, stays = false, editorDir = EDITOR_DIR, working = () => [], askAgent, indexMedia = false, sealer, keepKey = false, release, browserMount, readinessToken } = {}) {
   void refreshCommunity();
   let COOKIE = cookieName(port);
   let FRAMED = framedCookieName(port);
@@ -365,7 +365,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
    * in with its key).
    * @returns {'person' | 'agent'}
    */
-  function authorize(/** @type {Req} */ req) {
+  function authorize(/** @type {Req} */ req, browserOrigin = origin) {
     const given = /** @type {string | undefined} */ (req.headers['x-studio-key']);
     if (sameKey(given)) return 'person';
     if (matches(given, agentKey)) return 'agent';
@@ -376,7 +376,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
        request came from (none: an address typed or opened; same-origin: Studio's own pages) */
     const site = req.headers['sec-fetch-site'];
     if (site !== undefined && site !== 'same-origin' && site !== 'none') throw new HttpError(403, 'not from Studio');
-    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin) throw new HttpError(403, 'not from Studio');
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== browserOrigin) throw new HttpError(403, 'not from Studio');
     return sameKey(session) ? 'person' : 'agent';
   }
 
@@ -524,6 +524,13 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
   async function route(req, res) {
     const url = new URL(req.url ?? '/', origin);
     const path = url.pathname;
+    if (readinessToken && path === '/_studio_ready') {
+      const incoming = req.headers['x-axion-service-token'];
+      if (req.method !== 'GET' || typeof incoming !== 'string' || !matches(incoming, readinessToken)) throw new HttpError(404, 'not found');
+      res.writeHead(204, { 'x-axion-service-token': readinessToken }).end();
+      return;
+    }
+    const browser = browserMount?.(req);
 
     /* which Studio this is: the CLI replaces an older one, and finds its own home's when run.json is gone. Asked
        without the key, so it says nothing of the machine: its home only as a digest (homeTag), no process id */
@@ -531,7 +538,8 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
     if (path === '/api/health') return json(res, 200, { product: 'openfilm-studio', version: VERSION, home: homeTag(), pagesOrigin, ...(stays ? { app: true } : {}) });
     /* a browser signs in with the key it was given: Studio's (the person's), or the agents' (a browser an agent opened
        Studio in, which has all but the person's say) */
-    const signIn = (/** @type {string} */ k) => [`${COOKIE}=${k}; Path=/; HttpOnly; SameSite=Strict`, `${FRAMED}=${k}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned`];
+    const cookiePath = browser ? `${browser.prefix}/` : '/';
+    const signIn = (/** @type {string} */ k) => [`${COOKIE}=${k}; Path=${cookiePath}; HttpOnly; SameSite=Strict`, `${FRAMED}=${k}; Path=${cookiePath}; HttpOnly; Secure; SameSite=None; Partitioned`];
     const given = url.searchParams.get('key');
     const signingIn = sameKey(given) || matches(given, agentKey) ? /** @type {string} */ (given) : null;
     /** A page's address with the key in it (the address bar is what a person copies). */
@@ -543,7 +551,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
     /* Opened as localhost or [::1] (ownHost lets both in): go to Studio's own address, which its cookie, its writes'
        Origin and its projects' origin's CORS are all of. A key the caller showed travels along; one it did not is not added. */
     const canonical = new URL(origin);
-    if (!path.startsWith('/api/') && String(req.headers.host ?? '').toLowerCase() !== canonical.host.toLowerCase() && ownHost(req, Number(canonical.port || 80))) {
+    if (!browser && !path.startsWith('/api/') && String(req.headers.host ?? '').toLowerCase() !== canonical.host.toLowerCase() && ownHost(req, Number(canonical.port || 80))) {
       const here = `${path}${url.search}`;
       const cookie = cookieKey(req);
       const shown = signingIn ?? (sameKey(cookie) || matches(cookie, agentKey) ? cookie : null);
@@ -553,8 +561,10 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
     }
     if (path === '/open') {
       if (!signingIn) throw new HttpError(403, 'this link is from another Studio launch; use the one `openfilm open` printed');
-      const to = url.searchParams.get('to') ?? '/';
-      res.writeHead(302, { location: keyed(/^\/(?!\/)[^\s\\]*$/.test(to) ? to : '/', signingIn), 'set-cookie': signIn(signingIn), 'referrer-policy': 'no-referrer' });
+      const requested = url.searchParams.get('to') ?? '/';
+      const to = /^\/(?!\/)[^\s\\]*$/.test(requested) ? requested : '/';
+      const location = browser ? `${browser.origin}${browser.prefix}/#${to}` : keyed(to, signingIn);
+      res.writeHead(302, { location, 'set-cookie': signIn(signingIn), 'referrer-policy': 'no-referrer' });
       return res.end();
     }
     /* the door a plugin reaches the service it brings by (service-programs.mjs): by its own token, to that service's
@@ -571,6 +581,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
     }
     if (!path.startsWith('/api/')) {
       if (path.startsWith('/assets/')) return sendEditor(res, editorDir, path);
+      if (browser) return sendEditor(res, editorDir, path, {}, browser.prefix);
       /* a page with the key in its address signs this browser in; one signed in without it gets it in its address */
       if (signingIn) return sendEditor(res, editorDir, path, { 'set-cookie': signIn(signingIn) });
       const session = cookieKey(req);
@@ -613,7 +624,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
       pluginHost.stuck(/** @type {any} */ (await readJson(req, 64 << 10)));
       return json(res, 200, {});
     }
-    const caller = authorize(req);
+    const caller = authorize(req, browser?.origin);
     const parts = path.slice('/api/'.length).split('/').map(decodeURIComponent);
     /* the person's own say is theirs (their security and their money): an agent uses the services they connected, and
        does not change them */
@@ -2408,7 +2419,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
     void (async () => {
       const path = new URL(req.url ?? '/', origin).pathname;
       const given = /** @type {string | undefined} */ (req.headers['x-studio-key']);
-      const keyed = sameKey(given) || matches(given, agentKey) || (cookieKey(req) !== null && req.headers.origin === origin);
+      const keyed = sameKey(given) || matches(given, agentKey) || (cookieKey(req) !== null && req.headers.origin === (browserMount?.(req)?.origin ?? origin));
       if (!keyed) return refuse('401 Unauthorized');
       const parts = path.split('/').slice(1).map(decodeURIComponent);
       /** @type {() => void} */
@@ -2701,10 +2712,11 @@ function advertised() {
 
 /* the editor, built (`npm run build:ui`) into studio/ui/dist and shipped with the package */
 const EDITOR_DIR = fileURLToPath(new URL('../ui/dist/', import.meta.url));
+export { forwardedBrowserMount } from './public-browser.mjs';
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 
 /** The editor's files: its assets as they are (named by their content, so kept for good), any other path its page. */
-function sendEditor(/** @type {Res} */ res, /** @type {string} */ dir, /** @type {string} */ path, /** @type {Record<string, string | string[]>} */ headers = {}) {
+function sendEditor(/** @type {Res} */ res, /** @type {string} */ dir, /** @type {string} */ path, /** @type {Record<string, string | string[]>} */ headers = {}, prefix = '') {
   const root = dir.endsWith(sep) ? dir : dir + sep;
   if (path.startsWith('/assets/')) {
     const file = normalize(join(root, path));
@@ -2718,7 +2730,9 @@ function sendEditor(/** @type {Res} */ res, /** @type {string} */ dir, /** @type
   const page = join(root, 'index.html');
   /* no referrer: the page's address holds the key, and a link it opens must not carry it to another site */
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', ...headers });
-  res.end(existsSync(page) ? readFileSync(page) : '<!doctype html><meta charset="utf-8"><title>OpenFilm Studio</title><p>The editor is not built: run <code>npm run build:ui</code>.</p>');
+  const document = existsSync(page) ? readFileSync(page, 'utf8') : '<!doctype html><meta charset="utf-8"><title>OpenFilm Studio</title><p>The editor is not built: run <code>npm run build:ui</code>.</p>';
+  const mount = `<base href="${prefix}/"><meta name="openfilm-mount" content="${prefix}">`;
+  res.end(document.replace('<head>', `<head>${mount}`));
 }
 
 /**
