@@ -11,7 +11,14 @@ const route = '/__film/managed-preview';
 const fps = 30;
 const segmentFrames = 4 * fps;
 const active = new Set();
-const moduleSource = readFileSync(new URL('./managed-preview.js', import.meta.url));
+const locales = { en: 'en', zh: 'zh-CN', es: 'es', ja: 'ja', ko: 'ko' };
+const translations = Object.fromEntries(Object.entries(locales).map(([language, locale]) => {
+  const dictionary = readFileSync(new URL(`../i18n/${locale}.json`, import.meta.url), 'utf8');
+  return [language, JSON.parse(dictionary).managedPreview];
+}));
+const script = readFileSync(new URL('./managed-preview.js', import.meta.url), 'utf8');
+const moduleSource = `const translations = ${JSON.stringify(translations)};
+${script}`;
 const document = `<!doctype html>
 <meta charset="utf-8">
 <style>

@@ -1,4 +1,14 @@
 {
+  "managedPreview": {
+    "play": "재생",
+    "stop": "중지",
+    "buffering": "재생 준비 중",
+    "playbackError": "재생을 계속할 수 없습니다",
+    "title": "영상 미리보기",
+    "time": "시간",
+    "loading": "그리는 중",
+    "failed": "이 프레임을 그릴 수 없습니다"
+  },
   "assetDrawer": {
     "captionsAddOne": "또는 재생 헤드에 자막 추가",
     "captionsAddOneOn": "또는 재생 헤드에서 {track}에 자막 추가",

@@ -8,13 +8,6 @@ const slider = label.querySelector('input');
 const time = label.querySelector('output');
 const status = document.querySelector('[role="status"]');
 const language = (entry.searchParams.get('lang') || navigator.language).split('-')[0];
-const translations = {
-  en: { play: 'Play', stop: 'Stop', buffering: 'Preparing playback', playbackError: 'Playback could not continue', title: 'Film preview', time: 'Time', loading: 'Drawing frame', failed: 'This frame could not be drawn' },
-  zh: { play: '播放', stop: '停止', buffering: '正在准备播放', playbackError: '无法继续播放', title: '影片预览', time: '时间', loading: '正在绘制', failed: '无法绘制这一帧' },
-  es: { play: 'Reproducir', stop: 'Detener', buffering: 'Preparando la reproducción', playbackError: 'No se pudo continuar la reproducción', title: 'Vista previa', time: 'Tiempo', loading: 'Dibujando fotograma', failed: 'No se pudo dibujar este fotograma' },
-  ja: { play: '再生', stop: '停止', buffering: '再生を準備中', playbackError: '再生を続けられませんでした', title: 'フィルムプレビュー', time: '時間', loading: '描画中', failed: 'このフレームを描画できませんでした' },
-  ko: { play: '재생', stop: '중지', buffering: '재생 준비 중', playbackError: '재생을 계속할 수 없습니다', title: '영상 미리보기', time: '시간', loading: '그리는 중', failed: '이 프레임을 그릴 수 없습니다' },
-};
 const labels = Object.hasOwn(translations, language) ? translations[language] : translations.en;
 document.title = labels.title;
 picture.alt = labels.title;

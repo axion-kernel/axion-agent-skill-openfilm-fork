@@ -1,4 +1,14 @@
 {
+  "managedPreview": {
+    "play": "Reproducir",
+    "stop": "Detener",
+    "buffering": "Preparando la reproducción",
+    "playbackError": "No se pudo continuar la reproducción",
+    "title": "Vista previa",
+    "time": "Tiempo",
+    "loading": "Dibujando fotograma",
+    "failed": "No se pudo dibujar este fotograma"
+  },
   "assetDrawer": {
     "captionsAddOne": "O añade un subtítulo en el cabezal",
     "captionsAddOneOn": "O añade un subtítulo a {track} en el cabezal",

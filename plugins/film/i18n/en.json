@@ -1,4 +1,14 @@
 {
+  "managedPreview": {
+    "play": "Play",
+    "stop": "Stop",
+    "buffering": "Preparing playback",
+    "playbackError": "Playback could not continue",
+    "title": "Film preview",
+    "time": "Time",
+    "loading": "Drawing frame",
+    "failed": "This frame could not be drawn"
+  },
   "assetDrawer": {
     "captionsAddOne": "Or add a caption at the playhead",
     "captionsAddOneOn": "Or add a caption to {track} at the playhead",

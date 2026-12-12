@@ -1,4 +1,14 @@
 {
+  "managedPreview": {
+    "play": "播放",
+    "stop": "停止",
+    "buffering": "正在准备播放",
+    "playbackError": "无法继续播放",
+    "title": "影片预览",
+    "time": "时间",
+    "loading": "正在绘制",
+    "failed": "无法绘制这一帧"
+  },
   "assetDrawer": {
     "captionsAddOne": "或在播放头处手动添加一条字幕",
     "captionsAddOneOn": "或在播放头处给 {track} 手动添加一条字幕",

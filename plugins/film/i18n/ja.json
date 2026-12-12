@@ -1,4 +1,14 @@
 {
+  "managedPreview": {
+    "play": "再生",
+    "stop": "停止",
+    "buffering": "再生を準備中",
+    "playbackError": "再生を続けられませんでした",
+    "title": "フィルムプレビュー",
+    "time": "時間",
+    "loading": "描画中",
+    "failed": "このフレームを描画できませんでした"
+  },
   "assetDrawer": {
     "captionsAddOne": "または再生ヘッドに字幕を追加",
     "captionsAddOneOn": "または再生ヘッドで {track} に字幕を追加",
