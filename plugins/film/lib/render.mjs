@@ -1,7 +1,8 @@
 // film render: the deliverable. Frames are rendered in parallel page instances, averaged
 // over the shutter for motion blur, encoded with tagged BT.709 color, and muxed with the mix of the film's sounds.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { availableParallelism, freemem, totalmem } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { clipKind, FILM_FILE } from './film-doc.mjs';
@@ -270,7 +271,7 @@ export async function render(args, opts = {}) {
           writeFileSync(picture, await alone.capture({ format: 'png' }));
           await probe.film.seek(t);
           same = await alike(plan, await probe.film.capture({ format: 'png' }), { stage: film.stage, rate, ground: film.ground, pictures: new Map([[plan.overlays[0].key, picture]]) });
-          rmSync(picture, { force: true });
+          await rm(picture, { force: true });
           break;
         }
         film.captions.still = same;
@@ -443,7 +444,7 @@ export async function render(args, opts = {}) {
   /* the film in chunks, kept when the render stops: the next render of `out` (or of `resumeAs`, a host writing a
      partial file first) with the same settings, from files as they were, draws only the chunks not there
      (render-resume.mjs). A pool's process draws several renders at once, each into a folder of its own */
-  const store = chunkStore(outDir(dir, 'render'), opts.resumeAs ?? out, extname(out));
+  const store = await chunkStore(outDir(dir, 'render'), opts.resumeAs ?? out, extname(out));
   const work = store.folder;
   const settingsFor = (/** @type {typeof format} */ f) => settingsOf({ entry, root, frames: [f0, f1], fps: ffmpegRate(rate), size, scale, samples, shutter, alpha,
     duration: Number.isFinite(end) ? end : null, fine: !!opts.fine, spans: selection?.spans ?? null, format: f,
@@ -871,11 +872,11 @@ export async function render(args, opts = {}) {
     if (!failed) opts.onPhase?.('finishing');
     audioStop.abort();
     await audio.catch(() => {});
-    if (audioDir) try { rmSync(audioDir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* swept on the next render */ }
+    if (audioDir) try { await rm(audioDir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* swept on the next render */ }
     for (const off of unwatch) off();
     /* a render that ended takes its chunks away, and so does one cancelled on purpose (a 4K export's chunks are tens of
        GB, out of sight); one that stopped on its own (an error, a crash, the app quit) keeps those it finished for the next */
-    store.close(!failed || !!opts.signal?.aborted);
+    await store.close(!failed || !!opts.signal?.aborted);
     await closeCaptionPages();
     await composing?.close();
     await Promise.allSettled(browsers.map((b) => b.close()));

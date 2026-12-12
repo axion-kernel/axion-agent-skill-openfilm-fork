@@ -4,7 +4,8 @@
 // are kept with what they were drawn from: the settings, and each file the film's pages asked for as it was when
 // asked; a render whose settings differ, or that finds one of those files changed or gone, starts again clean.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { HEADLESS_RASTER_VERSION } from 'openfilm/engine';
 import { hash } from 'openfilm/kernel/media-tools';
@@ -29,6 +30,8 @@ const OWNER = 'owner';
 
 /** Folders a render in this process is drawing into now: a second render of the same file draws apart. */
 const held = new Set();
+/** @type {Map<string, Promise<void>>} one cache sweep at a time per directory */
+const sweeps = new Map();
 
 /**
  * Frames [f0, f1) in chunks of a second to `CHUNK_SECONDS`, the last one shorter. A chunk is a whole number of seconds
@@ -94,7 +97,7 @@ const HELD = new Set(['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY']);
 export async function whileHeld(act, { limit = 10_000, every = 100 } = {}) {
   const until = Date.now() + limit;
   for (;;) {
-    try { return act(); }
+    try { return await act(); }
     catch (e) {
       if (!HELD.has(/** @type {{ code?: string }} */ (e).code ?? '') || Date.now() >= until) throw e;
       await new Promise((resolve) => setTimeout(resolve, every));
@@ -103,12 +106,13 @@ export async function whileHeld(act, { limit = 10_000, every = 100 } = {}) {
 }
 
 /**
- * Remove `path` once it is let go (whileHeld).
+ * Remove `path` once it is let go (whileHeld). Use the asynchronous fs removal here: Windows Node can terminate
+ * inside rmSync on render-cache paths containing multibyte characters.
  * @param {string} path @param {import('node:fs').RmOptions} options
- * @param {{ rm?: typeof rmSync, limit?: number, every?: number }} [wait] how long and how often, in ms
+ * @param {{ rm?: (path: string, options: import('node:fs').RmOptions) => void | Promise<void>, limit?: number, every?: number }} [wait] how long and how often, in ms
  */
-export async function removeLetGo(path, options, { rm = rmSync, limit, every } = {}) {
-  return whileHeld(() => rm(path, options), { limit, every });
+export async function removeLetGo(path, options, { rm: remove = rm, limit, every } = {}) {
+  return whileHeld(() => remove(path, options), { limit, every });
 }
 
 /**
@@ -117,7 +121,7 @@ export async function removeLetGo(path, options, { rm = rmSync, limit, every } =
  * compose.mjs: one held past its render on Windows), left by a process that is gone.
  * @param {string} renderDir @param {number} [now]
  */
-export function sweep(renderDir, now = Date.now()) {
+export async function sweep(renderDir, now = Date.now()) {
   let names = [];
   try { names = readdirSync(renderDir); } catch { return; }
   for (const name of names) {
@@ -130,7 +134,7 @@ export function sweep(renderDir, now = Date.now()) {
       try { at = statSync(join(folder, MANIFEST)).mtimeMs; } catch { try { at = statSync(folder).mtimeMs; } catch { /* gone */ } }
       old = now - at > KEPT_DAYS * 864e5;
     }
-    if (old) try { rmSync(folder, { recursive: true, force: true }); } catch { /* held: next time */ }
+    if (old) try { await rm(folder, { recursive: true, force: true }); } catch { /* held: next time */ }
   }
 }
 
@@ -151,8 +155,13 @@ export function sweep(renderDir, now = Date.now()) {
  * @param {{ rename?: (from: string, to: string) => void, wait?: { limit?: number, every?: number } }} [o] the rename
  *   (for tests), and how long and how often a held file is tried again
  */
-export function chunkStore(renderDir, out, ext, { rename = renameSync, wait } = {}) {
-  sweep(renderDir);
+export async function chunkStore(renderDir, out, ext, { rename = renameSync, wait } = {}) {
+  let cleaning = sweeps.get(renderDir);
+  if (!cleaning) {
+    cleaning = sweep(renderDir).finally(() => sweeps.delete(renderDir));
+    sweeps.set(renderDir, cleaning);
+  }
+  await cleaning;
   const shared = chunkFolder(renderDir, out);
   const busy = ownerOf(shared) !== null;
   const folder = busy ? join(renderDir, `.parts-${process.pid}-${hash(Buffer.from(`${Date.now()}:${Math.random()}`))}`) : shared;
@@ -188,7 +197,7 @@ export function chunkStore(renderDir, out, ext, { rename = renameSync, wait } = 
       } catch {
         unkept = true;
         /* none left to be read as this render's: the chunks already in place were drawn from what it said */
-        for (const gone of [`${file}.new`, file]) try { rmSync(gone, { force: true }); } catch { /* still held */ }
+        for (const gone of [`${file}.new`, file]) try { await rm(gone, { force: true }); } catch { /* still held */ }
       }
     });
     return saving;
@@ -232,17 +241,16 @@ export function chunkStore(renderDir, out, ext, { rename = renameSync, wait } = 
       left.set(name(c), from);
     },
     /** @param {boolean} ok */
-    close(ok) {
-      held.delete(folder);
+    async close(ok) {
       /* what is left behind is never told in place of how the render ended: Windows lets go of a file a moment after
          ffmpeg exits, and later still after one that failed */
       try {
-        if (ok || busy || unkept) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+        if (ok || busy || unkept) await rm(folder, { recursive: true, force: true, maxRetries: 5 });
         else {
-          for (const entry of readdirSync(folder)) if (entry.startsWith('drawing-')) rmSync(join(folder, entry), { recursive: true, force: true, maxRetries: 5 });
-          rmSync(join(folder, OWNER), { force: true });
+          for (const entry of readdirSync(folder)) if (entry.startsWith('drawing-')) await rm(join(folder, entry), { recursive: true, force: true, maxRetries: 5 });
+          await rm(join(folder, OWNER), { force: true });
         }
-      } catch { /* left: removed or used by a later render */ }
+      } catch { /* left: removed or used by a later render */ } finally { held.delete(folder); }
     },
   };
 }

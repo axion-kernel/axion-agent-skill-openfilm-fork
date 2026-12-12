@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { getPriority, tmpdir, totalmem } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,7 +16,9 @@ import { chunkFolder } from './render-resume.mjs';
 const hasFfmpeg = (() => { try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } })();
 
 test('movie export draws a trimmed, sped-up reverse from its last source frame and reverses its embedded audio', { skip: !hasFfmpeg && 'no ffmpeg', timeout: 60_000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'of-render-reverse-'));
+  const fixture = mkdtempSync(join(tmpdir(), 'of-render-reverse-'));
+  const dir = join(fixture, '未命名 2');
+  mkdirSync(dir);
   try {
     execFileSync('ffmpeg', ['-v', 'error', '-y',
       '-f', 'lavfi', '-i', 'color=red:s=64x64:r=30:d=0.5',
@@ -38,8 +41,9 @@ test('movie export draws a trimmed, sped-up reverse from its last source frame a
       return high;
     };
     assert.ok(peak(0.05) > 2000 && peak(0.3) < 100, 'the source’s last tone plays first');
+    assert.deepEqual(readdirSync(join(dir, '.openfilm', 'cache', 'render')), [], 'the export cleans its temporary render files');
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    await rm(fixture, { recursive: true, force: true });
   }
 });
 
