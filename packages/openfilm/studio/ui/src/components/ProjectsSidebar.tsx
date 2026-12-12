@@ -15,6 +15,7 @@ import { usePlugins } from '@/lib/plugins';
 import { markOf } from '@/lib/marks';
 import { sourcesApi, type News } from '@/lib/project-sources';
 import { useOpenFilmAccount } from '@/lib/providers';
+import { hasManagedStudioTransport } from '@/lib/studio-location';
 import { showWhatsNew } from '@/lib/whats-new';
 import { Avatar } from './settings/AccountGroup';
 import { BRAND_FILL, DesktopDialog } from './DesktopDialog';
@@ -58,7 +59,7 @@ export function ProjectsSidebar({ onPlace, onStart, starting, showAccount = true
         })}
       </div>
       <div className={styles.foot}>
-        {studioHost ? null : <DesktopCard />}
+        {!studioHost && !hasManagedStudioTransport() && <DesktopCard />}
         <NewsCard />
         <VersionCard />
       </div>

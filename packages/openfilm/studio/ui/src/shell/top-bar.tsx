@@ -55,6 +55,7 @@ import { topBarTools } from '@/studio/hub';
 import { SpendAsks } from '@/components/SpendAsks';
 import { Tooltip } from '@/components/Tooltip';
 import { shortcutHint } from '@/lib/shortcut-hint';
+import { hasManagedStudioTransport } from '@/lib/studio-location';
 import { UpdateButton, WebUpdateButton } from '@/components/UpdateButton';
 import type { useProjectFrame } from './ProjectFrame';
 import { useWiring, useWiringsOf } from './frame';
@@ -269,7 +270,7 @@ function Bar({ frame, loaded }: { frame: ReturnType<typeof useProjectFrame>; loa
       <div className="pointer-events-auto relative flex min-w-0 items-center gap-1">
         {/* Studio in a browser is the lite edition (the edit and the canvas): the desktop app, first and in the brand's
             colours, beside OpenFilm's mark; what it adds is said in its dialog */}
-        {!studioHost && <Tooltip label={t('desktop.webLimited')} side="bottom" wrap>
+        {!studioHost && !hasManagedStudioTransport() && <Tooltip label={t('desktop.webLimited')} side="bottom" wrap>
           <button type="button" aria-haspopup="dialog" aria-expanded={desktopOpen} data-desktop-offer="" onClick={() => setDesktopOpen(true)}
             className="openfilm-brand-button ml-1 flex h-[26px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold"
             style={{ ...BRAND_FILL, boxShadow: '0 2px 10px -3px var(--brand-wind-mid)' }}>
