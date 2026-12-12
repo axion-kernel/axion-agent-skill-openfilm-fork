@@ -564,6 +564,13 @@ export function MediaPool({
   /** The folder an item is in ('' the top, where the pages are shown). */
   const hereOf = (key: string) => { const rel = relOf(key); return rel != null ? relDir(rel) : ''; };
 
+  const useDevicePicker = Boolean(onPick && onBring);
+  const fileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = [...(e.currentTarget.files ?? [])];
+    e.currentTarget.value = '';
+    void importFiles(files);
+  };
+
   const importFiles = async (list: File[], intoRel = at) => {
     if (!list.length) return;
     if (browser?.protectedPath?.(folderPath(intoRel))) { setNotice(t('assetLibrary.externalReadOnly')); return; }
@@ -1062,6 +1069,8 @@ export function MediaPool({
   const bar = paneWidth > 0 && words
     ? barLayout(paneWidth, words, 5, Boolean(query))
     : { field: true, uploadWord: true, tight: false, cramped: false };
+  const importButtonClass = `flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-md disabled:opacity-40 bg-[var(--bg-pressed)] text-[12.5px] font-medium text-[var(--text)] transition hover:bg-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--border-strong)] ${bar.uploadWord ? 'px-2.5' : 'w-7'}`;
+  const importMark = <><Upload size={13} strokeWidth={2.2} />{bar.uploadWord ? uploadWord : null}</>;
   const tight = bar.tight;
   const [searchOpen, setSearchOpen] = React.useState(false);
   /* a search opened (from the button, or a field too short to type in) is over the bar; one typed stays open */
@@ -1274,12 +1283,19 @@ export function MediaPool({
         )}
         {/* bringing media in is what this pane is for: the one labeled button, right after the search */}
         <Tooltip label={t(readOnly ? 'assetLibrary.externalReadOnly' : 'media.import')} side="bottom">
-          <button type="button" aria-label={t('media.import')} disabled={readOnly} aria-haspopup={onPick && onBring ? 'menu' : undefined}
-            onClick={(e) => (onPick && onBring ? (links ? barMenu(e, importMenu) : void bringFrom('auto', false)) : inputRef.current?.click())}
-            className={`flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-md disabled:opacity-40 bg-[var(--bg-pressed)] text-[12.5px] font-medium text-[var(--text)] transition hover:bg-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--border-strong)] ${bar.uploadWord ? 'px-2.5' : 'w-7'}`}>
-            <Upload size={13} strokeWidth={2.2} />
-            {bar.uploadWord ? uploadWord : null}
-          </button>
+          {useDevicePicker ? (
+            <button type="button" aria-label={t('media.import')} disabled={readOnly} aria-haspopup={links ? 'menu' : undefined}
+              onClick={e => (links ? barMenu(e, importMenu) : void bringFrom('auto', false))}
+              className={importButtonClass}>
+              {importMark}
+            </button>
+          ) : (
+            <label className={`${importButtonClass} relative cursor-pointer focus-within:outline focus-within:outline-[var(--border-strong)] ${readOnly ? 'opacity-40' : ''}`}>
+              {importMark}
+              <input ref={inputRef} type="file" multiple aria-label={t('media.import')} disabled={readOnly}
+                className="absolute inset-0 size-full cursor-pointer opacity-0" onChange={fileInput} />
+            </label>
+          )}
         </Tooltip>
         {/* Saved, the person's own library for every project: the pane shows it in place of the project's media, and back */}
         {onScope ? (
@@ -1301,9 +1317,8 @@ export function MediaPool({
         })))}><ArrowUpDown size={14} /></BarButton>
         {!browser?.flat && !readOnly ? <BarButton label={t('assets.newFolder')} onClick={() => { setQuery(''); setView((v) => ({ ...v, filter: 'all' })); setCreating(true); }}><FolderPlus size={14} /></BarButton> : null}
         {othersCount ? <span data-project-files={othersOn ? 'on' : 'off'} className="contents"><BarButton label={othersLabel} on={othersOn} onClick={() => toggleOthers()}>{othersMark(14)}</BarButton></span> : null}
-        {/* any kind of file: what Studio cannot play is still the project's material */}
-        <input ref={inputRef} type="file" multiple className="hidden"
-          onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void importFiles(list); }} />
+        {/* Keep the fallback available for the device picker when it has no native dialog. */}
+        {useDevicePicker ? <input ref={inputRef} type="file" multiple className="hidden" onChange={fileInput} /> : null}
       </div>
 
       </>}

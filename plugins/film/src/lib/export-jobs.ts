@@ -2,7 +2,7 @@
  * Exports run on this machine, in Studio's server (plugins/film/server/exports.mjs): the dialog queues them, the tray
  * follows them (the project's event stream says every change of a job), cancels them, and opens what they made.
  */
-import { studioPath } from 'openfilm/studio/base';
+import { studioFetch, studioPath } from 'openfilm/studio/base';
 import type { FilmFrameFill, FilmFrameId } from './film-frame';
 import type { ExportQuality, ExportVideoCodec } from './export-spec';
 
@@ -113,7 +113,7 @@ export interface ExportCapabilities {
 const endpoint = (projectId: string) => studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/exports`);
 
 async function call<T>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
-  const res = await fetch(url, {
+  const res = await studioFetch(url, {
     ...init,
     ...(init?.json !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.json) } : {}),
   });
@@ -141,7 +141,7 @@ export function exportProjectSizes(projectId: string, signal: AbortSignal): Prom
 
 /** A video file's frame rate (`media?what=probe`); null when it has none or can't be read. */
 export async function probeFps(projectId: string, path: string): Promise<number | null> {
-  const res = await fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=probe&path=${encodeURIComponent(path)}`), { cache: 'no-store' });
+  const res = await studioFetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?what=probe&path=${encodeURIComponent(path)}`), { cache: 'no-store' });
   if (!res.ok) return null;
   const body = await res.json().catch(() => null) as { fps?: number } | null;
   return typeof body?.fps === 'number' && body.fps > 0 ? body.fps : null;

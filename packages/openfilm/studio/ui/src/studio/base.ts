@@ -19,4 +19,4 @@ export const projectCalls = {
   read: api.read, readPage: api.readPage, writePage: api.writePage, loudness: api.loudness,
   missingMedia: api.missingMedia, setCover: api.setCover, freezeFrame: api.freezeFrame,
 };
-export { loadStudioAudioWorklet, studioPath } from '@/lib/studio-location';
+export { loadStudioAudioWorklet, studioFetch, studioPath } from '@/lib/studio-location';
