@@ -48,8 +48,9 @@ export async function managedPreviewRoute({ root, base, plain, managed, req, res
     }
     if (plain === route + '/playback') {
       const frame = Number(query.get('frame'));
-      const { duration } = await pageFacts(root, base, FILM_PAGE);
-      const end = Math.round((duration ?? 0) * fps);
+      const facts = await pageFacts(root, base, FILM_PAGE);
+      const duration = 'duration' in facts && typeof facts.duration === 'number' ? facts.duration : 0;
+      const end = Number.isFinite(duration) ? Math.round(duration * fps) : 0;
       if (!query.has('frame') || !Number.isSafeInteger(frame) || frame < 0 || frame >= end) {
         return reply(416, 'text/plain', 'Invalid playback frame');
       }
