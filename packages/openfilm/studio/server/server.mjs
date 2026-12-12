@@ -227,9 +227,9 @@ const HIDDEN_SPREAD_MS = 30_000;
  * its memory only: run.json names the agents' key (projects.mjs agentKeyOf, `keyKind: 'agent'`), so no file holds a
  * key to the person's say. `release`: an app's own processes in a project folder (its agent between turns) let go of
  * it, before the folder is renamed. `openPath`: a project file opened in its app (`played`), or shown in the file manager. Resolves once both servers listen.
- * @param {{ port?: number, key?: string, openBrowser?: (url: string) => void, openPath?: (file: string, played: boolean) => void, advertise?: boolean, onQuit?: () => void, stays?: boolean, editorDir?: string, working?: () => string[], askAgent?: import('./get.mjs').AskAgent, indexMedia?: boolean, sealer?: import('./keys.mjs').Sealer, keepKey?: boolean, release?: (path: string) => Promise<void>, browserEditorDir?: string, browserMount?: (request: Req) => import('./public-browser.mjs').PublicBrowserMount | null, browserOwner?: (request: Req, mount: import('./public-browser.mjs').PublicBrowserMount) => boolean, readinessToken?: string }} [options]
+ * @param {{ port?: number, key?: string, openBrowser?: (url: string) => void, openPath?: (file: string, played: boolean) => void, advertise?: boolean, onQuit?: () => void, stays?: boolean, editorDir?: string, working?: () => string[], askAgent?: import('./get.mjs').AskAgent, indexMedia?: boolean, sealer?: import('./keys.mjs').Sealer, keepKey?: boolean, release?: (path: string) => Promise<void>, browserEditorDir?: string, browserAccess?: import('./public-browser.mjs').ManagedBrowserAccess, browserMount?: (request: Req) => import('./public-browser.mjs').PublicBrowserMount | null, browserOwner?: (request: Req, mount: import('./public-browser.mjs').PublicBrowserMount) => boolean, readinessToken?: string }} [options]
  */
-export async function startStudio({ port = 4747, key, openBrowser = systemBrowser, openPath = (/** @type {string} */ file, /** @type {boolean} */ played) => (played ? openFile : reveal)(file), advertise = false, onQuit, stays = false, editorDir = EDITOR_DIR, working = () => [], askAgent, indexMedia = false, sealer, keepKey = false, release, browserEditorDir, browserMount, browserOwner, readinessToken } = {}) {
+export async function startStudio({ port = 4747, key, openBrowser = systemBrowser, openPath = (/** @type {string} */ file, /** @type {boolean} */ played) => (played ? openFile : reveal)(file), advertise = false, onQuit, stays = false, editorDir = EDITOR_DIR, working = () => [], askAgent, indexMedia = false, sealer, keepKey = false, release, browserEditorDir, browserAccess, browserMount, browserOwner, readinessToken } = {}) {
   void refreshCommunity();
   let COOKIE = cookieName(port);
   let FRAMED = framedCookieName(port);
@@ -2464,7 +2464,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
   const historyPreviews = createHistoryPreviews();
   /* what the plugins on serve of the projects there beside their files (their server code's `pages`) */
   const pageSources = async () => (await fromPlugins('pages')).flatMap(({ value }) => (typeof value === 'string' ? [value] : []));
-  const pages = await startPages({ port: port ? address.port + 1 : 0, editorOrigin: () => origin, secret: key, projects: listProjects, sources: pageSources }).catch(async (e) => {
+  const pages = await startPages({ port: port ? address.port + 1 : 0, editorOrigin: () => origin, secret: key, projects: listProjects, sources: pageSources, browserAccess }).catch(async (e) => {
     watchers.closeAll();
     await new Promise((done) => editor.close(() => done(undefined)));
     throw e;
@@ -2474,7 +2474,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
   /* the plugins' origin, on the port after the film's when that one is free (a page's own storage is kept by its
      origin), else on any */
   /* one let run (a program, or an element in the editor's own page) can do all the person's agent can: it writes too */
-  const pluginOptions = { secret: key, editorOrigin: () => origin, mayWrite: (/** @type {{ uid: string, source: string }} */ plugin, /** @type {{ id: string }} */ project) => pluginWrites(plugin, project) || pluginRuns(plugin, project) };
+  const pluginOptions = { secret: key, editorOrigin: () => origin, browserAccess, mayWrite: (/** @type {{ uid: string, source: string }} */ plugin, /** @type {{ id: string }} */ project) => pluginWrites(plugin, project) || pluginRuns(plugin, project) };
   const pluginPages = await startPluginPages({ port: port ? address.port + 2 : 0, ...pluginOptions }).catch(() => startPluginPages({ port: 0, ...pluginOptions }));
   /**
    * OpenFilm's plugins as the editor is told them: each with whether it is on, where the module of its element is

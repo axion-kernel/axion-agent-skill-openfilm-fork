@@ -8,3 +8,14 @@ endpoints:
     mount: prefix-aware
     ready: /_studio_ready
     browser_proof: true
+    browser_frames:
+      preview: read-only
+      plugins: interactive
+  - name: preview
+    mount: prefix-aware
+    ready: /_browser_ready
+    browser_proof: true
+  - name: plugins
+    mount: prefix-aware
+    ready: /_browser_ready
+    browser_proof: true

@@ -46,6 +46,7 @@ import { listenLocal } from '../../src/listen-local.mjs';
 import { namesPath } from '../../src/project-folder.mjs';
 import { replaceFile, tempPath } from './atomic.mjs';
 import { ownHost, servable } from './pages.mjs';
+import { admitBrowserEndpoint, verifyBrowserEndpoint } from './public-browser.mjs';
 
 /** The most a page may write to one file. */
 export const MAX_BYTES = 256 * 1024 * 1024;
@@ -57,9 +58,9 @@ const tagOf = (/** @type {import('node:fs').Stats} */ stat) => `"${stat.size.toS
  * `port`: the one to listen on (0: any free one). `secret`: what tokens are signed with (Studio's key). `mayWrite`:
  * whether the person lets this plugin change this project, asked at every write.
  * `editorOrigin`: the editor's origin, whose page loads plugins' elements.
- * @param {{ port: number, secret: string, mayWrite: (plugin: { uid: string, source: string }, project: { id: string }) => boolean, editorOrigin?: () => string }} options
+ * @param {{ port: number, secret: string, mayWrite: (plugin: { uid: string, source: string }, project: { id: string }) => boolean, editorOrigin?: () => string, browserAccess?: import('./public-browser.mjs').ManagedBrowserAccess }} options
  */
-export async function startPluginPages({ port, secret, mayWrite, editorOrigin = () => '' }) {
+export async function startPluginPages({ port, secret, mayWrite, editorOrigin = () => '', browserAccess }) {
   const plain0 = { 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' };
   /** What every answer says; the editor's page is let read it (its tag too). */
   const headersFor = (/** @type {import('node:http').IncomingMessage} */ req) => (editorOrigin() && req.headers.origin === editorOrigin()
@@ -96,11 +97,19 @@ export async function startPluginPages({ port, secret, mayWrite, editorOrigin = 
     }
   };
 
+  const admissionPolicy = browserAccess ? {
+    readinessToken: browserAccess.readinessToken,
+    verify: (/** @type {import('./public-browser.mjs').BrowserRequest} */ request) =>
+      verifyBrowserEndpoint(request, browserAccess.key, 'plugins'),
+  } : undefined;
+
   const server = createServer(async (req, res) => {
     /* this request's own copy: a page's policy is added to it below */
     const headers = /** @type {Record<string, string>} */ ({ ...headersFor(req) });
     const own = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
     if (!ownHost(req, own)) { res.writeHead(403, headers).end('not this address'); return; }
+    const admission = await admitBrowserEndpoint(req, res, admissionPolicy);
+    if (admission === 'answered') return;
     const url = new URL(req.url ?? '/', 'http://plugins');
     const match = /^\/([sf])\/([\w-]+)(\/.*)?$/.exec(url.pathname);
     const reading = req.method === 'GET' || req.method === 'HEAD';
@@ -138,7 +147,7 @@ export async function startPluginPages({ port, secret, mayWrite, editorOrigin = 
     if (req.method !== 'PUT') { res.writeHead(405, { ...headers, allow: 'GET, HEAD, PUT' }).end(); return; }
     /* only a page of this origin writes, or the editor's (a plugin's element there): a browser says where a request
        comes from, and another site cannot say this */
-    if (!fromEditor && (req.headers.origin !== origin || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin'))) { res.writeHead(403, headers).end('Only a plugin\'s own page writes here.'); return; }
+    if (admission !== 'admitted' && !fromEditor && (req.headers.origin !== origin || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin'))) { res.writeHead(403, headers).end('Only a plugin\'s own page writes here.'); return; }
     if (!mayWrite(grant.plugin, grant.project)) { res.writeHead(403, headers).end('This plugin is not allowed to change the project. The person allows it on the plugin\'s page in the library.'); return; }
     const rel = plain.replace(/^\/+/, '');
     /* a plugin that says which files it writes (permissions.files) writes those only */

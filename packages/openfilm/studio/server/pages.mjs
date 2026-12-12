@@ -22,6 +22,7 @@
  * is (the mixer asks for one when its browser did not decode the file). A sound file a browser does not play (AIFF,
  * CAF, Apple Lossless: derived.mjs playsAsIs) is played from a WAV of it, made once.
  */
+import { admitBrowserEndpoint, verifyBrowserEndpoint } from './public-browser.mjs';
 import { createHmac } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -87,9 +88,9 @@ export function servable(root, plain) {
  * The projects' origin's server, not listening yet: the files of the folder each token reaches (`rootOf`, null for
  * none), answered as the module's head says. `editorOrigin`: the only origin its pages answer, and that may read them.
  * `sources`: the modules of the page sources there are now (PageSource), each made once.
- * @param {{ editorOrigin: string, rootOf: (token: string) => string | null | Promise<string | null>, sources?: () => readonly string[] }} options
+ * @param {{ browserAccess?: import('./public-browser.mjs').BrowserEndpointAdmission, editorOrigin: string, rootOf: (token: string) => string | null | Promise<string | null>, sources?: () => readonly string[] }} options
  */
-export function projectsServer({ editorOrigin, rootOf, sources = () => [] }) {
+export function projectsServer({ editorOrigin, rootOf, sources = () => [], browserAccess }) {
   /* read by the editor (its mixer fetches the media). Framed by it with no frame-ancestors rule: that rule is checked
      against every frame up to the window, so Studio shown inside another app's frame (an agent's preview pane) would
      lose its picture; a page is reached only through its project's token, which only the editor has */
@@ -131,6 +132,7 @@ export function projectsServer({ editorOrigin, rootOf, sources = () => [] }) {
   const server = createServer(async (req, res) => {
     const headers = policy();
     if (!ownHost(req, /** @type {import('node:net').AddressInfo} */ (server.address()).port)) { res.writeHead(403, headers).end('not this address'); return; }
+    if (await admitBrowserEndpoint(req, res, browserAccess) === 'answered') return;
     const url = new URL(req.url ?? '/', 'http://pages');
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, headers).end(); return; }
     const match = /^\/p\/([\w-]+)(\/.*)?$/.exec(url.pathname);
@@ -205,9 +207,9 @@ const START_MS = 20_000;
  * `secret`: what tokens are signed with (Studio's key). `projects`: the projects there are, for a token not seen since
  * this launch (a page open from before Studio restarted). `sources`: the modules of the page sources of the plugins on
  * (PageSource), read again when one is turned on or off (`sourcesChanged`).
- * @param {{ port: number, editorOrigin: () => string, secret: string, projects: () => Promise<{ id: string, path: string }[]>, sources?: () => Promise<readonly string[]> }} options
+ * @param {{ port: number, editorOrigin: () => string, secret: string, projects: () => Promise<{ id: string, path: string }[]>, sources?: () => Promise<readonly string[]>, browserAccess?: import('./public-browser.mjs').ManagedBrowserAccess }} options
  */
-export async function startPages({ port, editorOrigin, secret, projects, sources = async () => [] }) {
+export async function startPages({ port, editorOrigin, secret, projects, sources = async () => [], browserAccess }) {
   /** each token's folder, as given out @type {Map<string, string>} */
   const byToken = new Map();
   const tokenOf = (/** @type {string} */ id) => createHmac('sha256', secret).update(`pages origin\0${id}`).digest().subarray(0, 18).toString('base64url');
@@ -244,7 +246,7 @@ export async function startPages({ port, editorOrigin, secret, projects, sources
 
   /** The thread, listening on `at` (0: any port); resolves to its port. */
   const start = (/** @type {number} */ at) => new Promise((resolveStart, failStart) => {
-    const w = new Worker(new URL('./pages-worker.mjs', import.meta.url), { workerData: { port: at, editorOrigin: editorOrigin(), roots: [...byToken], sources: told } });
+    const w = new Worker(new URL('./pages-worker.mjs', import.meta.url), { workerData: { port: at, editorOrigin: editorOrigin(), roots: [...byToken], sources: told, browserReady: browserAccess?.readinessToken } });
     let up = false;
     const timer = setTimeout(() => { if (!up) { void w.terminate(); failStart(new Error('the projects\' origin did not start')); } }, START_MS);
     w.on('message', (/** @type {any} */ m) => {
@@ -257,6 +259,11 @@ export async function startPages({ port, editorOrigin, secret, projects, sources
         return;
       }
       if (m.failed) { clearTimeout(timer); failStart(Object.assign(new Error(m.failed), m.code ? { code: m.code } : {})); return; }
+      if (m.verify) {
+        const admitted = browserAccess ? verifyBrowserEndpoint(m.request, browserAccess.key, 'preview') : false;
+        w.postMessage({ verified: m.verify, admitted });
+        return;
+      }
       if (m.find) void rootOf(m.token).then((root) => w.postMessage({ found: m.find, root }));
     });
     w.on('error', (e) => { if (!up) { clearTimeout(timer); failStart(e); } else console.error('projects\' origin:', e); });

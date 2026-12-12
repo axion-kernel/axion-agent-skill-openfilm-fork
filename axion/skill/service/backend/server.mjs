@@ -3,7 +3,6 @@ import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { authorizeBrowser } from './browser-proof.mjs';
 
 const data = process.env.AXION_SKILL_DATA_DIR;
 const handshake = process.env.AXION_SERVICE_HANDSHAKE;
@@ -27,15 +26,27 @@ process.env.OPENFILM_NO_UPDATE_CHECK = '1';
 
 const modulePath = createRequire(import.meta.url).resolve('openfilm/server');
 const { forwardedBrowserMount, startStudio } = await import(pathToFileURL(modulePath).href);
+const publicBrowserPath = join(dirname(modulePath), 'public-browser.mjs');
+const { authorizeBrowser } = await import(pathToFileURL(publicBrowserPath).href);
 const studio = await startStudio({
   port: 0, advertise: true, stays: true, readinessToken: token, browserMount: forwardedBrowserMount,
+  browserAccess: { key: browserKey, readinessToken: token },
   browserEditorDir: join(dirname(modulePath), '..', 'ui', 'dist', 'axion'),
   browserOwner: (request, mount) => authorizeBrowser(browserKey, request, mount),
 });
 const temporary = `${handshake}.${randomUUID()}.tmp`;
 try {
+  const loopback = (address) => {
+    const url = new URL(address);
+    url.hostname = '127.0.0.1';
+    return url.origin;
+  };
   await writeFile(temporary, JSON.stringify({
-    pid: process.pid, token, endpoints: [{ name: 'studio', url: studio.origin }],
+    pid: process.pid, token, endpoints: [
+      { name: 'studio', url: studio.origin },
+      { name: 'preview', url: loopback(studio.pagesOrigin) },
+      { name: 'plugins', url: loopback(studio.pluginOrigin) },
+    ],
   }), { flag: 'wx', mode: 0o600 });
   await rename(temporary, handshake);
 } catch (error) {

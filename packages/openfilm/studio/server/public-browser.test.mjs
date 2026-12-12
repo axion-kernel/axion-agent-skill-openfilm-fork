@@ -5,8 +5,8 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { forwardedBrowserMount } from './public-browser.mjs';
-import { authorizeBrowser } from '../../../../axion/skill/service/backend/browser-proof.mjs';
+import { authorizeBrowser, forwardedBrowserMount } from './public-browser.mjs';
+import { startPluginPages } from './plugin-pages.mjs';
 
 const prefix = '/d/test-device-1/api/v1/userservices/mount-1/studio';
 const publicHost = 'relay.example.test';
@@ -54,6 +54,7 @@ test('Studio accepts mounted and native sessions with their own browser origin',
   const browserKey = randomBytes(32).toString('hex');
   const readinessToken = randomUUID();
   const studio = await startStudio({
+    browserAccess: { key: browserKey, readinessToken },
     port: 0, key, editorDir, readinessToken, browserMount: forwardedBrowserMount,
     browserOwner: (request, mount) => authorizeBrowser(browserKey, request, mount),
   });
@@ -66,6 +67,22 @@ test('Studio accepts mounted and native sessions with their own browser origin',
     assert.equal((await fetch(`${studio.origin}/_studio_ready`, {
       headers: { 'x-axion-service-token': readinessToken },
     })).status, 204);
+
+    for (const [name, address] of [['preview', studio.pagesOrigin], ['plugins', studio.pluginOrigin]]) {
+      const endpoint = new URL(address);
+      endpoint.hostname = '127.0.0.1';
+      assert.equal((await fetch(new URL('/_browser_ready', endpoint), {
+        headers: { 'x-axion-service-token': readinessToken },
+      })).status, 204);
+      const missing = '/invalid-resource?clip=%32';
+      assert.equal((await fetch(new URL(missing, endpoint), { headers: forwarded })).status, 401);
+      assert.equal((await fetch(new URL(missing, endpoint), {
+        headers: { ...forwarded, ...browserProof(browserKey, missing) },
+      })).status, 401);
+      assert.equal((await fetch(new URL(missing, endpoint), {
+        headers: { ...forwarded, ...browserProof(browserKey, missing, 10, name) },
+      })).status, 404);
+    }
 
     const to = '/projects/demo';
     const open = new URL('/open', studio.origin);
@@ -112,9 +129,44 @@ test('Studio accepts mounted and native sessions with their own browser origin',
   }
 });
 
-function browserProof(key, path, validFor = 10) {
+test('a managed plugin request still requires the application write grant', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'openfilm-plugin-browser-'));
+  const project = join(root, 'project');
+  const plugin = join(root, 'plugin');
+  const browserKey = randomBytes(32).toString('hex');
+  await mkdir(project);
+  await mkdir(plugin);
+  let allowed = false;
+  const listener = await startPluginPages({
+    port: 0, secret: randomUUID(), mayWrite: () => allowed,
+    browserAccess: { key: browserKey, readinessToken: randomUUID() },
+  });
+  try {
+    const grant = listener.surface({ uid: 'fixture/plugin', source: 'own', folder: plugin, page: 'index.html',
+      writes: { patterns: ['allowed.txt'] } }, { id: 'fixture', path: project }).project;
+    const put = async (name, endpoint = 'plugins') => {
+      const url = new URL(name, grant);
+      url.hostname = '127.0.0.1';
+      return fetch(url, {
+        method: 'PUT', body: 'approved write', headers: {
+          ...forwarded, Origin: origin, ...browserProof(browserKey, url.pathname, 10, endpoint, 'PUT'),
+        },
+      });
+    };
+    assert.equal((await put('allowed.txt')).status, 403);
+    allowed = true;
+    assert.equal((await put('allowed.txt', 'preview')).status, 401);
+    assert.equal((await put('other.txt')).status, 403);
+    assert.equal((await put('allowed.txt')).status, 201);
+  } finally {
+    await listener.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+function browserProof(key, path, validFor = 10, endpoint = 'studio', method = 'GET') {
   const expiry = Math.floor(Date.now() / 1000) + validFor;
-  const input = ['v1', expiry, 'studio', 'GET', path, origin, prefix].join('\n');
+  const input = ['v1', expiry, endpoint, method, path, origin, prefix].join('\n');
   const signature = createHmac('sha256', key).update(input).digest('hex');
   return { 'x-axion-service-browser-proof': `v1.${expiry}.${signature}` };
 }

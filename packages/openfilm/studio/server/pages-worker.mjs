@@ -20,11 +20,15 @@ let sources = workerData.sources ?? [];
 /** tokens asked of Studio, by the ask @type {Map<number, (root: string | null) => void>} */
 const asked = new Map();
 let asks = 0;
+/** Pending proof verification by Studio. @type {Map<number, (admitted: boolean) => void>} */
+const verifications = new Map();
+let verifying = 0;
 
 port.on('message', (/** @type {any} */ m) => {
   if (m.token) roots.set(m.token, m.root);
   else if (m.undecoded) markUndecoded(m.undecoded);
   else if (m.sources) sources = m.sources;
+  else if (m.verified) { verifications.get(m.verified)?.(m.admitted === true); verifications.delete(m.verified); }
   else if (m.found) { asked.get(m.found)?.(m.root ?? null); asked.delete(m.found); }
 });
 
@@ -40,6 +44,14 @@ process.on('unhandledRejection', (e) => {
 
 const server = projectsServer({
   editorOrigin: workerData.editorOrigin,
+  browserAccess: workerData.browserReady ? {
+    readinessToken: workerData.browserReady,
+    verify: ({ method, url, headers }) => new Promise((done) => {
+      const id = ++verifying;
+      verifications.set(id, done);
+      port.postMessage({ verify: id, request: { method, url, headers } });
+    }),
+  } : undefined,
   sources: () => sources,
   rootOf: (token) => roots.get(token) ?? new Promise((done) => {
     const id = ++asks;
