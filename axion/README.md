@@ -15,4 +15,4 @@ Run `node --test packages/openfilm/studio/server/public-browser.test.mjs` to che
 
 ## Integration status
 
-The mounted editor accepts the workspace owner's request proof from the UserService proxy. Each launch gets its own verification key. The editor checks the proof on HTTP and WebSocket requests, and native Studio continues to use its own authentication. The launcher publishes the editor endpoint. Preview and plugins still need independent browser origins and end-to-end verification through the side panel.
+The mounted editor accepts the workspace owner's request proof from the UserService proxy. Each launch gets its own verification key. The editor checks the proof on HTTP and WebSocket requests, and native Studio continues to use its own authentication. The launcher publishes the editor endpoint. The Axion integration uses the standard Portal and Relay path. Preview and plugins still need end-to-end verification through the side panel.
