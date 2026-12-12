@@ -121,6 +121,32 @@ const SHARED: Record<string, [string, string]> = {
   ...Object.fromEntries(['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'].map((name) => [name, [`shared-${name.replace('/', '-')}`, `${PAGE_COPY}${name}`]])),
 };
 
+/** Compile only source-controlled built-ins into the managed editor's single entry. */
+export function managedWorkbenchModules(): Plugin {
+  const entry = at('./src/main.tsx').replaceAll('\\', '/');
+  const surfaces = at('./src/components/surfaces.tsx').replaceAll('\\', '/');
+  const shared = new Map(Object.entries(SHARED).filter(([, [, source]]) => !source.startsWith(PAGE_COPY))
+    .map(([name, [, source]]) => [name, source]));
+  for (const [name, { src }] of workbenches()) shared.set(`openfilm/workbench/${name}`, src);
+  const packaged = readdirSync(PLUGINS, { withFileTypes: true }).filter(item => item.isDirectory()).flatMap(item => {
+    const folder = join(PLUGINS, item.name);
+    const browser = readJson(join(folder, 'package.json'))?.browser;
+    if (openfilmOf(folder)?.soon === true || typeof browser !== 'string') return [];
+    const filename = join(folder, browser).replaceAll('\\', '/');
+    return existsSync(filename) ? [[item.name, filename]] : [];
+  });
+  return {
+    name: 'openfilm-managed-workbenches',
+    enforce: 'pre',
+    resolveId(id) { return shared.get(id) ?? null; },
+    transform(code, id) {
+      if (id.replaceAll('\\', '/') !== entry) return;
+      const loaders = packaged.map(([name, filename]) => `${JSON.stringify(name)}: () => import(${JSON.stringify(filename)})`).join(',\n');
+      return `import { installPackagedModules } from ${JSON.stringify(surfaces)};\ninstallPackagedModules({ ${loaders} });\n${code}`;
+    },
+  };
+}
+
 /** The build's entries for them, beside the page's own: `workbench-<name>` → its source, and the shared modules. */
 export const workbenchInputs = (): Record<string, string> => ({
   ...Object.fromEntries([...workbenches()].map(([name, { src }]) => [`workbench-${name}`, src])),

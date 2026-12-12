@@ -13,7 +13,7 @@
  * operation here needs (its picture drawn again, the files its film plays, what an app's command asks of it) is reached
  * through the wiring, when the operation runs.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { hasManagedStudioTransport, studioFetch, studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { api, PREFS_EVENT, projectEvents, type MediaMade, type MissingMedia } from '@/api';
 import { useT } from '@/i18n';
@@ -217,11 +217,12 @@ export function useProjectFrame(projectId: string, front = true) {
      it has one; 'no-dialog' where there is none), copied in (cloned where the disk can) or linked where it is kept (a
      NAS). A link pointed elsewhere, or copied into the project in its place */
   const postJson = React.useCallback(async (path: string, body: unknown) => {
-    const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await studioFetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const answer = await res.json().catch(() => ({})) as Record<string, unknown>;
     return { ok: res.ok, status: res.status, answer };
   }, []);
   const onPick = React.useCallback(async (title: string, folder: boolean): Promise<string[] | 'no-dialog'> => {
+    if (hasManagedStudioTransport()) return 'no-dialog';
     if (folder && studioHost?.folders?.pick) { const path = await studioHost.folders.pick({ title }); return path ? [path] : []; }
     if (!folder && studioHost?.folders?.pickFiles) return studioHost.folders.pickFiles({ title });
     const { ok, status, answer } = await postJson(folder ? studioPath('/api/pick-folder') : studioPath('/api/pick-files'), { title });
@@ -298,18 +299,24 @@ export function useProjectFrame(projectId: string, front = true) {
     }
     for (const [i, file] of files.entries()) {
       // eslint-disable-next-line no-await-in-loop
-      const { ok, body } = await new Promise<{ ok: boolean; body: { path?: string; error?: string; unreadable?: string } }>((done) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('PUT', `${projectApi}/files?path=${encodeURIComponent(`${into}/${file.name}`)}`);
-        xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) onProgress(i, Math.min(0.99, e.loaded / e.total)); };
-        xhr.onload = () => {
-          let body = {};
-          try { body = JSON.parse(xhr.responseText); } catch { /* no answer to read */ }
-          done({ ok: xhr.status >= 200 && xhr.status < 300, body });
-        };
-        xhr.onerror = () => done({ ok: false, body: {} });
-        xhr.send(file);
-      });
+      const path = `${projectApi}/files?path=${encodeURIComponent(`${into}/${file.name}`)}`;
+      type UploadResult = { ok: boolean; body: { path?: string; error?: string; unreadable?: string } };
+      const { ok, body }: UploadResult = hasManagedStudioTransport()
+        ? await studioFetch(path, { method: 'PUT', body: file }).then(async (response) => ({
+          ok: response.ok, body: await response.json().catch(() => ({})),
+        }))
+        : await new Promise<UploadResult>((done) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('PUT', path);
+          xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) onProgress(i, Math.min(0.99, e.loaded / e.total)); };
+          xhr.onload = () => {
+            let body = {};
+            try { body = JSON.parse(xhr.responseText); } catch { /* no answer to read */ }
+            done({ ok: xhr.status >= 200 && xhr.status < 300, body });
+          };
+          xhr.onerror = () => done({ ok: false, body: {} });
+          xhr.send(file);
+        });
       if (!ok) throw new Error(String(body.error ?? t('assets.uploadFailed')));
       if (body.path) landed.push(body.path);
       if (body.unreadable) toast.show(t('assets.unreadable').replace('{name}', file.name).replace('{why}', body.unreadable));
@@ -317,28 +324,28 @@ export function useProjectFrame(projectId: string, front = true) {
     }
     return landed;
   }, [projectApi, t, toast, onBring]);
-  const onMove = React.useCallback(async (from: string, to: string) => mediaResult(await fetch(`${projectApi}/files`, {
+  const onMove = React.useCallback(async (from: string, to: string) => mediaResult(await studioFetch(`${projectApi}/files`, {
     method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from, to }),
   })), [projectApi]);
   const onMoveCheck = React.useCallback(async (from: string, to: string) => {
-    const res = await fetch(`${projectApi}/files`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from, to, check: true }) });
+    const res = await studioFetch(`${projectApi}/files`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from, to, check: true }) });
     const body = await res.json().catch(() => ({})) as { unseen?: { file: string; unseen: string[] }[] };
     return res.ok ? body.unseen ?? [] : [];
   }, [projectApi]);
-  const onDelete = React.useCallback(async (path: string) => mediaResult(await fetch(`${projectApi}/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' })), [projectApi]);
-  const onExtractAudio = React.useCallback(async (path: string) => mediaResult(await fetch(`${projectApi}/files/audio`, {
+  const onDelete = React.useCallback(async (path: string) => mediaResult(await studioFetch(`${projectApi}/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' })), [projectApi]);
+  const onExtractAudio = React.useCallback(async (path: string) => mediaResult(await studioFetch(`${projectApi}/files/audio`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }),
   })), [projectApi]);
-  const onNewFolder = React.useCallback(async (path: string) => mediaResult(await fetch(`${projectApi}/folders`, {
+  const onNewFolder = React.useCallback(async (path: string) => mediaResult(await studioFetch(`${projectApi}/folders`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }),
   })), [projectApi]);
   const reveal = React.useCallback((path: string, original?: boolean) => {
-    void fetch(`${projectApi}/reveal`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path, ...(original ? { original } : {}) }) });
+    void studioFetch(`${projectApi}/reveal`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path, ...(original ? { original } : {}) }) });
   }, [projectApi]);
   /* a file of the project the library does not list (an export kept outside assets/), as a link to it asks: opened
      by the server in the app the system plays it with, or shown in the file manager; said when it is gone (#540) */
   const openUnlisted = React.useCallback((path: string) => {
-    void fetch(`${projectApi}/open`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) })
+    void studioFetch(`${projectApi}/open`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) })
       .then((r) => { if (!r.ok) toast.showError(t('projects.linkedFileMissing')); }, () => toast.showError(t('projects.linkedFileMissing')));
   }, [projectApi, toast, t]);
 

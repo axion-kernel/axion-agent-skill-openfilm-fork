@@ -4,14 +4,14 @@
  * In an app with tabs (lib/host.ts `tabs`) a project is a tab of the app's, and the app is told instead.
  */
 import { studioHost } from './host.ts';
-import { studioMount, studioRoute, studioRouteURL } from './studio-location.ts';
+import { studioRoute, studioRouteURL, studioUsesHashRoute } from './studio-location.ts';
 
 /**
  * `to` with this page's key in its address (the server puts it there): the address bar is what a person copies, and
  * with the key a copied address opens Studio in any browser on this machine, or in an agent's preview.
  */
 export const keepKey = (to: string): string => {
-  if (studioMount()) return studioRouteURL(to);
+  if (studioUsesHashRoute()) return studioRouteURL(to);
   const key = new URLSearchParams(location.search).get('key');
   if (!key) return to;
   const at = new URL(to, location.origin);

@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
-import { workbenchImportMap, workbenchInputs } from './workbenches';
+import { managedWorkbenchModules, workbenchImportMap, workbenchInputs } from './workbenches';
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: __dirname,
     base: './',
-    plugins: [react(), tailwind(), ...(managed ? [{
+    plugins: [react(), tailwind(), ...(managed ? [managedWorkbenchModules(), {
       name: 'openfilm-managed-entry',
       transformIndexHtml: {
         order: 'post' as const,
@@ -23,6 +23,13 @@ export default defineConfig(({ mode }) => {
       },
     }] : [workbenchImportMap()])],
     resolve: { alias: { '@': at('./src') } },
+    ...(managed ? {
+      experimental: {
+        renderBuiltUrl(filename: string, { hostType }: { hostType: string }) {
+          if (hostType === 'js') return { runtime: JSON.stringify('/' + filename) };
+        },
+      },
+    } : {}),
     build: {
       outDir: managed ? 'dist/axion' : 'dist', emptyOutDir: true, target: 'es2022', sourcemap: false,
       ...(managed ? { assetsInlineLimit: () => true } : {}),

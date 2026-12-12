@@ -14,6 +14,7 @@
  * in the page or none.
  */
 import { onRevealInLibrary } from '@/lib/library-reveal';
+import { hasManagedStudioTransport } from '@/lib/studio-location';
 import { FrontContext } from '@/lib/page-front';
 import * as React from 'react';
 import { api, type MediaMade } from '@/api';
@@ -306,7 +307,7 @@ export function LibraryPlace({ frame }: { frame: ReturnType<typeof useProjectFra
       onDelete={savedActions.remove}
       onNewFolder={savedActions.newFolder}
       onReveal={savedActions.reveal}
-      onPick={onPick}
+      onPick={hasManagedStudioTransport() ? undefined : onPick}
       onBring={(paths, into, mode) => savedActions.bring(paths, into, mode)}
       {...(chat.refer ? { onReferFile: (file: WorkspaceResource) => void referOutside(file) } : {})}
       scope="saved"
@@ -332,7 +333,7 @@ export function LibraryPlace({ frame }: { frame: ReturnType<typeof useProjectFra
       onNewFolder={onNewFolder}
       onDropClips={library?.onDropClipsForAssets}
       onReveal={reveal}
-      onPick={onPick}
+      onPick={hasManagedStudioTransport() ? undefined : onPick}
       onBring={onBring}
       onRelink={onRelink}
       onCollect={onCollect}

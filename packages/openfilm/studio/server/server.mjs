@@ -637,15 +637,16 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
       || (head === 'library' && group === 'packs' && action === 'save')
       || (head === 'projects' && (action === 'saved' || (action === 'library' && parts[3] === 'add')
         || (group && !action && req.method === 'GET' && (movingStorage || chosenFolder('savedFolder')))));
-    if (!usesSaved) return apiRoute(req, res, url, parts, caller);
+    const managedEditor = Boolean(browser && browserEditorDir);
+    if (!usesSaved) return apiRoute(req, res, url, parts, caller, managedEditor);
     while (movingStorage) await movingStorage.catch(() => {});
-    const run = apiRoute(req, res, url, parts, caller);
+    const run = apiRoute(req, res, url, parts, caller, managedEditor);
     savedRequests.add(run);
     try { return await run; } finally { savedRequests.delete(run); }
   }
 
-  /** @param {Req} req @param {Res} res @param {URL} url @param {string[]} parts @param {'person' | 'agent'} caller */
-  async function apiRoute(req, res, url, parts, caller) {
+  /** @param {Req} req @param {Res} res @param {URL} url @param {string[]} parts @param {'person' | 'agent'} caller @param {boolean} managedEditor */
+  async function apiRoute(req, res, url, parts, caller, managedEditor) {
     /* stop: another app is taking over this machine's Studio, or `openfilm open` starts it afresh (`whenIdle`: not
        while an export runs or media is made — it would be lost). `pages`: how many were open, to come back */
     if (parts[0] === 'quit' && parts.length === 1 && req.method === 'POST') {
@@ -1049,7 +1050,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
     }
     /* OpenFilm's plugins (src/plugins.mjs): each with whether it is on; one turned on or off (PUT plugins/:id { on }),
        answered with them all. 409 for one not made yet */
-    if (parts[0] === 'plugins' && parts.length === 1 && req.method === 'GET') return json(res, 200, { plugins: pluginsShown(), order: workbenchOrder(), start: workbenchStart() });
+    if (parts[0] === 'plugins' && parts.length === 1 && req.method === 'GET') return json(res, 200, { plugins: pluginsShown(managedEditor), order: workbenchOrder(), start: workbenchStart() });
     /* the plugins' actions (src/actions.mjs), for a project: listed (GET /api/actions?project=<id>), and run, as a page or
        another plugin asks (POST /api/actions/<plugin>/<action>?project=<id>, { input, confirmed }), apart, in the
        project's folder; one that spends or sends runs once the page says the person agreed (`confirmed`) */
@@ -1117,7 +1118,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
       /* on: true or false; null: removed (one that comes with OpenFilm is only turned off) */
       if (typeof on !== 'boolean' && on !== null) throw new HttpError(400, 'on: true, false or null');
       try { if (on === null) removePlugin(parts[1]); else setPluginOn(parts[1], on); pluginsTurned(); } catch (e) { throw new HttpError(/there is no plugin/i.test(/** @type {Error} */ (e).message) ? 404 : 409, /** @type {Error} */ (e).message); }
-      return json(res, 200, { plugins: pluginsShown(), order: workbenchOrder() });
+      return json(res, 200, { plugins: pluginsShown(managedEditor), order: workbenchOrder() });
     }
     /* the person's media in numbers (media-index.mjs): places, files, the room they take and the room copies take */
     if (parts[0] === 'media-index' && parts.length === 1 && req.method === 'GET') return json(res, 200, { ...await mediaSummary(), scanning: mediaIndex.busy() });
@@ -2483,14 +2484,14 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
    */
   /* the plugins the page lists and turns; one that brings a service is shown as a service (Settings › Services:
      /api/providers), not among them */
-  const pluginsShown = () => pluginStates().filter((p) => !p.service).map((p) => {
+  const pluginsShown = (managed = false) => pluginStates().filter((p) => !p.service).map((p) => {
     const folder = join(pluginsDir(), p.id);
     const module = p.soon ? null : elementIn(folder), commands = p.soon ? null : commandsIn(folder, p.id);
     const icon = appIconIn(folder);
     /* the icon's address changes with its file, so a new one is not hidden by the copy the page keeps an hour */
     let drawn = '';
     if (icon) try { const stat = statSync(join(folder, icon)); drawn = `${stat.size.toString(36)}-${Math.round(stat.mtimeMs).toString(36)}`; } catch { /* gone since it was found */ }
-    return { ...p, ...(module ? { element: pluginPages.surface({ uid: `openfilm/${p.id}`, source: 'own', folder, page: module }).page } : {}),
+    return { ...p, ...(module ? { element: managed ? `openfilm-builtin:${p.id}` : pluginPages.surface({ uid: `openfilm/${p.id}`, source: 'own', folder, page: module }).page } : {}),
       ...(icon ? { appIcon: `/api/plugin-icon/${p.id}?v=${encodeURIComponent(`${icon}-${drawn}`)}` } : {}),
       ...(commands ? { commands: Object.keys(commands) } : {}) };
   });

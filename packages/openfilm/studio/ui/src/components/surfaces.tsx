@@ -52,6 +52,19 @@ export const elementTagNow = (url: string): string | undefined => tagsDefined.ge
 
 /* a module's address → it loaded, for what it does as it loads */
 const loadedModules = new Map<string, Promise<unknown>>();
+const packagedModules = new Map<string, () => Promise<unknown>>();
+
+/** The managed editor build registers the modules it packaged from OpenFilm's own source. */
+export function installPackagedModules(loaders: Record<string, () => Promise<unknown>>): void {
+  for (const [name, loader] of Object.entries(loaders)) packagedModules.set(`openfilm-builtin:${name}`, loader);
+}
+
+function loadSurfaceModule(address: string): Promise<unknown> {
+  const packaged = packagedModules.get(address);
+  if (packaged) return packaged();
+  if (address.startsWith('openfilm-builtin:')) return Promise.reject(new Error('Built-in module is absent from the editor package.'));
+  return import(/* @vite-ignore */ address);
+}
 /* each plugin's module activated, by plugin and address (a module changed has another address, and is activated again) */
 const activated = new Set<string>();
 /**
@@ -63,7 +76,7 @@ const activated = new Set<string>();
 export function activatePlugin(plugin: string, url: string): Promise<void> {
   let loading = loadedModules.get(url);
   if (!loading) {
-    loading = import(/* @vite-ignore */ url);
+    loading = loadSurfaceModule(url);
     loadedModules.set(url, loading);
     loading.catch(() => { loadedModules.delete(url); });
   }
@@ -79,7 +92,8 @@ export function activatePlugin(plugin: string, url: string): Promise<void> {
 export function elementTag(url: string): Promise<string> {
   let tag = elementTags.get(url);
   if (!tag) {
-    tag = import(/* @vite-ignore */ url).then((module: { default?: unknown }) => {
+    tag = loadSurfaceModule(url).then((source) => {
+      const module = source as { default?: unknown };
       const made = module.default;
       if (typeof made !== 'function' || !(made.prototype instanceof HTMLElement)) throw new Error('The default export of its module is not a custom element (a class that extends HTMLElement).');
       /* one its author defined under a name of their own keeps that name */
@@ -107,7 +121,8 @@ let previews = 0;
 export function previewTag(url: string): Promise<string | null> {
   let tag = previewTags.get(url);
   if (!tag) {
-    tag = import(/* @vite-ignore */ url).then((module: { Preview?: unknown }) => {
+    tag = loadSurfaceModule(url).then((source) => {
+      const module = source as { Preview?: unknown };
       const made = module.Preview;
       if (typeof made !== 'function' || !(made.prototype instanceof HTMLElement)) return null;
       const named = (customElements as unknown as { getName?: (c: unknown) => string | null }).getName?.(made);

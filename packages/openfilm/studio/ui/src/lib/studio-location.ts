@@ -9,8 +9,30 @@ function managedService(): ManagedService | undefined {
   return (globalThis as typeof globalThis & { axionUserService?: ManagedService }).axionUserService;
 }
 
+/** Whether Studio is using the isolated sidebar transport. */
+export function hasManagedStudioTransport(): boolean {
+  return managedService() !== undefined;
+}
+
 export function studioFetch(path: string, init?: RequestInit): Promise<Response> {
   return managedService()?.fetch(path, init) ?? fetch(path, init);
+}
+
+/** Native Studio loads the worklet by URL. The managed frame receives its module through the service bridge. */
+export async function loadStudioAudioWorklet(context: BaseAudioContext, path: string): Promise<void> {
+  const service = managedService();
+  if (!service) {
+    await context.audioWorklet.addModule(path);
+    return;
+  }
+  const response = await service.fetch(path);
+  if (!response.ok) throw new Error('The Studio worklet could not be loaded.');
+  const module = URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'text/javascript' }));
+  try {
+    await context.audioWorklet.addModule(module);
+  } finally {
+    URL.revokeObjectURL(module);
+  }
 }
 
 export function studioSocket(path: string): ManagedSocket {
@@ -39,8 +61,13 @@ export function studioPath(path: string): string {
   return (managedService() ? '' : studioMount()) + localPath(path);
 }
 
+/** The isolated document uses hash navigation even though it has no HTML base element. */
+export function studioUsesHashRoute(): boolean {
+  return hasManagedStudioTransport() || Boolean(studioMount());
+}
+
 export function studioRoute(address: Pick<Location, 'pathname' | 'hash'> = location): string {
-  if (!managedService() && !studioMount()) return address.pathname;
+  if (!studioUsesHashRoute()) return address.pathname;
   const route = address.hash.slice(1).split(/[?#]/, 1)[0];
   return route?.startsWith('/') && !route.startsWith('//') && !route.includes('\\') ? route : '/';
 }

@@ -35,6 +35,7 @@ import { SPEED_MAX, SPEED_MIN } from '../lib/playback-speed.ts';
 import { MEDIA_RATE_MAX, MEDIA_RATE_MIN, levelAt, mediaPlays, type VolumePoint } from '../../lib/film-doc.mjs';
 import { RATE, limiterLatency, type Step } from 'openfilm/kernel/sound-engine';
 import type { BusMessage } from './sound-worklet.ts';
+import { loadStudioAudioWorklet } from 'openfilm/studio/base';
 
 /** Sounds fetched at once; the others wait, the ones nearest to where the film is first. */
 const FETCHES = 3;
@@ -503,7 +504,7 @@ export class Player {
       if (!ctx.audioWorklet) return;
       const { default: url } = await import('./sound-worklet.ts?worker&url');
       let loaded = engineLoaded.get(ctx);
-      if (!loaded) engineLoaded.set(ctx, loaded = ctx.audioWorklet.addModule(url));
+      if (!loaded) engineLoaded.set(ctx, loaded = loadStudioAudioWorklet(ctx, url));
       await loaded;
       if (this.ctx !== ctx || !this.mix || !this.master) return;
       const bus = new AudioWorkletNode(ctx, 'openfilm-bus', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2,
