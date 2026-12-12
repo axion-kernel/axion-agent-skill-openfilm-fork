@@ -3,6 +3,7 @@ type ManagedSocket = Pick<WebSocket, 'readyState' | 'send' | 'close' | 'onopen' 
 type ManagedService = {
   fetch(path: string, init?: RequestInit): Promise<Response>;
   openWebSocket(path: string): ManagedSocket;
+  openFrame(endpoint: string, path: string): Promise<void>;
 };
 
 function managedService(): ManagedService | undefined {
@@ -12,6 +13,12 @@ function managedService(): ManagedService | undefined {
 /** Whether Studio is using the isolated sidebar transport. */
 export function hasManagedStudioTransport(): boolean {
   return managedService() !== undefined;
+}
+
+export async function openStudioFrame(endpoint: 'preview' | 'plugins', path: string): Promise<void> {
+  const service = managedService();
+  if (!service) throw new Error('Studio does not have a managed frame transport.');
+  await service.openFrame(endpoint, localPath(path));
 }
 
 export function studioFetch(path: string, init?: RequestInit): Promise<Response> {

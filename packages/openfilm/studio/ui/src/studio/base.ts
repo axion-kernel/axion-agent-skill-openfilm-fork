@@ -10,7 +10,7 @@
 import { api } from '@/api';
 
 export { pluginApi, type PluginApi } from '@/lib/plugin-api';
-export { useT } from '@/i18n';
+export { useLanguage, useT } from '@/i18n';
 export { Tooltip } from '@/components/Tooltip';
 export { chromiumBased } from '@/lib/browser';
 export { libraryUrl } from '@/lib/library-url';
@@ -19,4 +19,4 @@ export const projectCalls = {
   read: api.read, readPage: api.readPage, writePage: api.writePage, loudness: api.loudness,
   missingMedia: api.missingMedia, setCover: api.setCover, freezeFrame: api.freezeFrame,
 };
-export { loadStudioAudioWorklet, studioFetch, studioPath } from '@/lib/studio-location';
+export { hasManagedStudioTransport, loadStudioAudioWorklet, openStudioFrame, studioFetch, studioPath } from '@/lib/studio-location';

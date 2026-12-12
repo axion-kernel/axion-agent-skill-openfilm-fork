@@ -3,7 +3,7 @@
  * each project's own files as its media pane lists them, served from its own folder. They are only looked at there:
  * a file used in a film is copied into that film's assets first (api.fromProject), so every project keeps its own.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioPath } from './studio-location.ts';
 import * as React from 'react';
 import { api, type Listing, type Project } from '@/api';
 import { batchMap } from './batch-map';

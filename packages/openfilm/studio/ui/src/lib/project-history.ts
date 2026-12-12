@@ -1,4 +1,4 @@
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 /**
  * A project's version history as the Version history panel shows it, and the calls that change it
  * (studio/server/history.mjs). The dialog lists saved versions, plays their read-only snapshots, and shows the files

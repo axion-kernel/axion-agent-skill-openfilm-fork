@@ -1,4 +1,4 @@
-import { studioPath } from '@/lib/studio-location';
+import { studioPath } from './studio-location.ts';
 
 export interface AssetUse {
   id: string;

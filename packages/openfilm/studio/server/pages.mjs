@@ -80,7 +80,7 @@ export function servable(root, plain) {
  * @typedef {import('node:http').ServerResponse} Res
  * @typedef {{
  *   files?: (root: string) => (req: Req, res: Res, path: string, query?: URLSearchParams) => boolean,
- *   route?: (o: { root: string, plain: string, req: Req, res: Res, query: URLSearchParams }) => boolean | Promise<boolean>,
+ *   route?: (o: { root: string, base: string, plain: string, managed: boolean, req: Req, res: Res, query: URLSearchParams }) => boolean | Promise<boolean>,
  * }} PageSource
  */
 
@@ -132,7 +132,8 @@ export function projectsServer({ editorOrigin, rootOf, sources = () => [], brows
   const server = createServer(async (req, res) => {
     const headers = policy();
     if (!ownHost(req, /** @type {import('node:net').AddressInfo} */ (server.address()).port)) { res.writeHead(403, headers).end('not this address'); return; }
-    if (await admitBrowserEndpoint(req, res, browserAccess) === 'answered') return;
+    const admission = await admitBrowserEndpoint(req, res, browserAccess);
+    if (admission === 'answered') return;
     const url = new URL(req.url ?? '/', 'http://pages');
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, headers).end(); return; }
     const match = /^\/p\/([\w-]+)(\/.*)?$/.exec(url.pathname);
@@ -181,7 +182,10 @@ export function projectsServer({ editorOrigin, rootOf, sources = () => [], brows
       return;
     }
     /* an address a page source answers itself (the film's: the preview's renders) */
-    for (const source of await sourcesNow()) if (source.route && await source.route({ root: entry.root, plain, req, res, query: url.searchParams })) return;
+    const base = new URL(`/p/${match[1]}/`, `http://${req.headers.host}`).href;
+    for (const source of await sourcesNow()) {
+      if (source.route && await source.route({ root: entry.root, base, plain, managed: admission === 'admitted', req, res, query: url.searchParams })) return;
+    }
     /* a sound file a browser does not play as it is (AIFF, CAF, Apple Lossless): its WAV, made once */
     const asked = plain.replace(/^\/+/, '');
     if (!(await playsAsIs(entry.root, asked).catch(() => true))) {

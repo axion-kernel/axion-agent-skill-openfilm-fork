@@ -13,7 +13,7 @@
  * What is read is kept for every list (withExtra: sourcesApi.examples, useArticles), and the lists read again
  * (listsGrew); a change to what the Community lists starts it all anew, its order and pages being another.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 import { listsGrew, onCommunityChange, useCommunityIndexEra } from './community-live.ts';
 import type { Example } from './project-sources';

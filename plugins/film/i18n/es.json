@@ -108,6 +108,7 @@
     "previewDetails": "Detalles",
     "previewFailed": "Algo de la película no se puede mostrar en este momento.",
     "previewPrevious": "Este cambio no se pudo dibujar; la imagen es la de antes",
+    "previewOpen": "Abrir vista previa",
     "previewStageMount": "Dibujando el primer fotograma"
   },
   "settings": {

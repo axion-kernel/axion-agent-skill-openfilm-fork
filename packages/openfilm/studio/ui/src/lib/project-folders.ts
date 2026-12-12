@@ -1,4 +1,4 @@
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 /**
  * Folders of the Projects popover: a way to group the list, kept by Studio beside the list itself (nothing moves on
  * disk). A project is in at most one (`folderId`); the top level shows the projects in none.

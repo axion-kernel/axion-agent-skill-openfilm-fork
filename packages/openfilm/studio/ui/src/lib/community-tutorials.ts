@@ -5,7 +5,7 @@
  * from the Community, OpenFilm's own as anyone's (published as @openfilm's); the app holds none. Kept by the
  * Community as a `tutorial`, so their entries are `tutorial:<owner>/<name>` and the API says tutorials.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 import { wordIn } from './community-words';
 import { communityLive, onCommunityChange, useCommunityIndexEra } from './community-live';

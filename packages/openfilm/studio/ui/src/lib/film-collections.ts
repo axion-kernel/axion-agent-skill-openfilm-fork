@@ -8,7 +8,7 @@
  * changed and deleted there. What is playing (`usePlaying`) is the collection the person started, how (shuffled, round
  * again) and in what order: a film's page shows it beside the film and plays the next one when one ends.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 import { listsGrew, useCommunityIndexEra } from './community-live';
 import { openExample } from './plugins-window';

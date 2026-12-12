@@ -20,6 +20,7 @@ import React from 'react';
 import { useT } from '@/i18n';
 import { claimantOf } from '@/lib/links';
 import { usePlugins, type Plugin } from '@/lib/plugins';
+import { hasManagedStudioTransport, openStudioFrame } from '@/lib/studio-location';
 
 export interface SurfaceProps {
   projectId: string;
@@ -35,8 +36,36 @@ export function PluginSurface({ id, page, files, title, inApp, element, keep, ..
   const t = useT();
   if (element) return <ElementSurface key={element} url={element} plugin={id} files={files} projectId={props.projectId} folder={props.folder} keep={keep} />;
   if (inApp) return <p className={NOTE}>{t('assetDrawer.surfaceNotAllowed')}</p>;
+  if (page && hasManagedStudioTransport()) return <ManagedPluginSurface key={page} page={page} files={files} />;
   if (page) return <iframe key={page} src={`${page}${files ? `?project=${encodeURIComponent(files)}` : ''}`} title={title ?? id} allow="autoplay" className="min-h-0 min-w-0 flex-1 border-0 bg-[var(--bg-panel)]" />;
   return <p className="m-auto max-w-[360px] px-8 text-center text-[13px] leading-relaxed text-[var(--text-muted)]">{t('assetDrawer.surfaceMissing')}</p>;
+}
+
+/** A plugin page uses its own side panel frame, with the grants issued by the plugin endpoint. */
+function ManagedPluginSurface({ page, files }: { page: string; files?: string }) {
+  const t = useT();
+  const [opening, setOpening] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  async function open() {
+    setOpening(true);
+    setFailed(false);
+    try {
+      const query = files ? '?' + new URLSearchParams({ project: files }) : '';
+      await openStudioFrame('plugins', page + query);
+    } catch {
+      setFailed(true);
+    } finally {
+      setOpening(false);
+    }
+  }
+  return (
+    <div className="m-auto flex flex-col items-center gap-3">
+      <button type="button" className="side-page-primary" disabled={opening} onClick={() => void open()}>
+        {t('assetDrawer.workbenchOpen')}
+      </button>
+      {failed ? <p role="alert" className={NOTE}>{t('assetDrawer.surfaceFailed')}</p> : null}
+    </div>
+  );
 }
 
 /** How a plugin's surface or element says something in its place: it is starting, it is not let run, it failed. */

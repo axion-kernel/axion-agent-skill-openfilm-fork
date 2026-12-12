@@ -3,7 +3,7 @@
  * and a still of it as a picture on Studio's own origin. What the chat names of a plugin's things (a clip, a moment of
  * the film) is that plugin's.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioPath } from './studio-location.ts';
 import type { StudioRef } from './host';
 import type { WorkspaceResource } from './workspace-resources';
 

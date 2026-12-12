@@ -6,7 +6,7 @@
  *   const quote = useMediaQuote('video', args, pick);   // asked again half a second after what it is asked for changes
  *   quoteWords(t, quote)                                // "About 30 credits", "Billed by Google", "Free", or ''
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 
 export type MediaQuote = { pays: 'credits'; credits?: number; settles?: boolean } | { pays: 'key'; by: string } | { pays: 'free' } | { pays: null };

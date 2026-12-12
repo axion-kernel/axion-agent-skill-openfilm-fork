@@ -7,7 +7,7 @@
  * so the last answer is kept in this browser and used until Studio answers. A choice made before plugins were kept by
  * Studio (the ways of working, kept in this browser) is carried over once.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React, { useSyncExternalStore } from 'react';
 import type { BlockDecl } from '../../../../src/plugin-blocks.mjs';
 

@@ -647,6 +647,12 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
 
   /** @param {Req} req @param {Res} res @param {URL} url @param {string[]} parts @param {'person' | 'agent'} caller @param {boolean} managedEditor */
   async function apiRoute(req, res, url, parts, caller, managedEditor) {
+    /* Browser path segments cannot contain escaped slash separators. Route the same skill operations by query UID. */
+    if (parts[0] === 'skills' && parts[1] === '_item') {
+      const uid = url.searchParams.get('uid');
+      if (!uid?.includes('/')) throw new HttpError(400, 'uid: a qualified skill identifier');
+      parts[1] = encodeURIComponent(uid);
+    }
     /* stop: another app is taking over this machine's Studio, or `openfilm open` starts it afresh (`whenIdle`: not
        while an export runs or media is made — it would be lost). `pages`: how many were open, to come back */
     if (parts[0] === 'quit' && parts.length === 1 && req.method === 'POST') {
@@ -1321,7 +1327,9 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
           ...(k.page && !k.element && !k.core && !k.installed ? { page: true } : {}),
           ...(k.page && !k.element && k.installed && !k.core ? (() => {
             const at = pluginPages.surface({ uid: k.uid, source: k.source, folder: k.folder, page: k.page, ...(k.network ? { network: k.network } : {}), ...(k.filesWritten ? { writes: k.filesWritten } : {}) }, project ?? null);
-            return { surface: at.page, ...(at.project ? { files: at.project } : {}), ...(pluginWrites(k, project ?? null) ? { writes: true } : {}) };
+            const address = (/** @type {string} */ value) => managedEditor ? new URL(value).pathname : value;
+            return { surface: address(at.page), ...(at.project ? { files: address(at.project) } : {}),
+              ...(pluginWrites(k, project ?? null) ? { writes: true } : {}) };
           })() : {}),
           /* a project's own, not allowed in it yet; one OpenFilm withdrew, and why (`withheld` above) */
           ...('waits' in k && k.waits ? { waits: true } : {}),

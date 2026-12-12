@@ -4,7 +4,7 @@
  * translated, and its description, title and description in each. What the person reads is their language's, with
  * the way back to the author's own words when OpenFilm translated it; 作品管理 writes them (`wordsApi`).
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import { SourceError } from './project-sources';
 
 export interface Words {

@@ -11,7 +11,7 @@
  *   GET  /api/skills?project=<id>   → { skills } (the project's, the person's own, the official ones)
  *   POST /api/projects/:id/locate { path } → { project }
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { hasManagedStudioTransport, studioFetch, studioPath } from './studio-location.ts';
 import { refreshPlugins, type PluginExample, type PluginTab, type Profile } from './plugins.ts';
 import type { Featured } from './community-featured.ts';
 import type { BlockDecl } from '../../../../src/plugin-blocks.mjs';
@@ -194,6 +194,18 @@ export class SourceError extends Error {
   }
 }
 
+function skillRoute(uid: string, action = '', query = new URLSearchParams()): string {
+  const managed = hasManagedStudioTransport();
+  if (managed) query.set('uid', uid);
+  const base = managed ? 'skills/_item' : `skills/${encodeURIComponent(uid)}`;
+  const suffix = query.toString();
+  return base + action + (suffix ? '?' + suffix : '');
+}
+
+function projectQuery(projectId?: string | null): URLSearchParams {
+  return new URLSearchParams(projectId ? { project: projectId } : {});
+}
+
 async function call<T>(path: string, method = 'GET', json?: unknown, timeout?: number): Promise<T> {
   const res = await studioFetch(studioPath(`/api/${path}`), {
     method,
@@ -329,36 +341,36 @@ export const sourcesApi = {
     return r.catalog.read;
   },
   /** an installed one's versions and how it updates (502: the Community could not be read) */
-  skillVersions: (uid: string): Promise<SkillVersions> => call<SkillVersions>(`skills/${encodeURIComponent(uid)}/versions`),
+  skillVersions: (uid: string): Promise<SkillVersions> => call<SkillVersions>(skillRoute(uid, '/versions')),
   /** an earlier version put back: it stays there, not updating by itself (409: it needs a newer OpenFilm) */
   rollbackSkill: async (uid: string, version: string): Promise<void> => {
-    await call<object>(`skills/${encodeURIComponent(uid)}/rollback`, 'POST', { version });
+    await call<object>(skillRoute(uid, '/rollback'), 'POST', { version });
     window.dispatchEvent(new Event(SKILLS_CHANGED));
   },
   /** whether it updates by itself (on again: no longer held at a version gone back to) */
-  setAutoUpdate: async (uid: string, on: boolean): Promise<void> => { await call<object>(`skills/${encodeURIComponent(uid)}/auto-update`, 'PUT', { on }); },
+  setAutoUpdate: async (uid: string, on: boolean): Promise<void> => { await call<object>(skillRoute(uid, '/auto-update'), 'PUT', { on }); },
   /** the plugins and skills that updated by themselves, the newest first */
   selfUpdates: async (): Promise<SelfUpdate[]> => (await call<{ updates: SelfUpdate[] }>('skills/updated')).updates,
   /** a retired one moved to the one that takes its place (installed, the old one to the trash); whoever lists skills reads them again */
   replaceSkill: async (uid: string): Promise<{ uid: string; version: string }> => {
-    const done = await call<{ uid: string; version: string }>(`skills/${encodeURIComponent(uid)}/replace`, 'POST');
+    const done = await call<{ uid: string; version: string }>(skillRoute(uid, '/replace'), 'POST');
     window.dispatchEvent(new Event(SKILLS_CHANGED));
     return done;
   },
   /** an installed skill updated to the version Discover has; whoever lists skills reads them again */
   updateSkill: async (uid: string): Promise<void> => {
-    await call<object>(`skills/${encodeURIComponent(uid)}/update`, 'POST');
+    await call<object>(skillRoute(uid, '/update'), 'POST');
     window.dispatchEvent(new Event(SKILLS_CHANGED));
   },
   setSkillCover: async (uid: string, cover: string | null, projectId?: string | null): Promise<string | null> => {
-    const path = `skills/${encodeURIComponent(uid)}/cover${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`;
+    const path = skillRoute(uid, '/cover', projectQuery(projectId));
     const result = await call<{ cover: string | null }>(path, cover === null ? 'DELETE' : 'PUT', cover === null ? undefined : { cover });
     for (const [key, skills] of seen.skills) seen.skills.set(key, skills.map((skill) => skill.uid === uid ? { ...skill, cover: result.cover ?? undefined } : skill));
     return result.cover;
   },
   /** a skill turned on or off for every project; whoever lists skills (the gallery, the desktop's chat) reads them again */
   setSkillOn: async (uid: string, on: boolean): Promise<void> => {
-    const said = await call<{ on: boolean; plugin?: string }>(`skills/${encodeURIComponent(uid)}/on`, 'PUT', { on });
+    const said = await call<{ on: boolean; plugin?: string }>(skillRoute(uid, '/on'), 'PUT', { on });
     /* its plugin was off and is on with it now: the workbench shows */
     if (said.plugin) refreshPlugins();
     for (const [key, skills] of seen.skills) seen.skills.set(key, skills.map((skill) => {
@@ -370,12 +382,12 @@ export const sourcesApi = {
   },
   /** a plugin someone made let change projects' files, or no longer (one a project brings: in that project); whoever lists skills reads them again */
   setPluginWrites: async (uid: string, on: boolean, projectId?: string | null): Promise<void> => {
-    await call<{ writes: boolean }>(`skills/${encodeURIComponent(uid)}/writes${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`, 'PUT', { on });
+    await call<{ writes: boolean }>(skillRoute(uid, '/writes', projectQuery(projectId)), 'PUT', { on });
     window.dispatchEvent(new Event(SKILLS_CHANGED));
   },
   /** a plugin with code of its own let run it on this computer, or no longer (kept as `writes` is); whoever lists skills reads them again */
   setPluginRuns: async (uid: string, on: boolean, projectId?: string | null): Promise<void> => {
-    await call<{ runs: boolean }>(`skills/${encodeURIComponent(uid)}/runs${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`, 'PUT', { on });
+    await call<{ runs: boolean }>(skillRoute(uid, '/runs', projectQuery(projectId)), 'PUT', { on });
     window.dispatchEvent(new Event(SKILLS_CHANGED));
   },
   /** one of Discover's installed (downloaded, at the version it shows) or uninstalled; whoever lists skills reads them again */
@@ -385,33 +397,34 @@ export const sourcesApi = {
   /** how many use each community item, by uid (none when unknown) */
   communityStats: () => call<{ stats: Record<string, { installs: number }> }>('community/stats').then((r) => { seen.stats = r.stats; keepHome({ stats: r.stats }); return r.stats; }, () => seen.stats ?? ({} as Record<string, { installs: number }>)),
   /** one of the person's own read as the community's review will */
-  publishCheck: (uid: string) => call<PublishCheck>(`skills/${encodeURIComponent(uid)}/publish`, 'POST', {}),
+  publishCheck: (uid: string) => call<PublishCheck>(skillRoute(uid, '/publish'), 'POST', {}),
   /** it read in their repository, compared with theirs here, and its listing made */
   /** a skill's long description, the README.md at the top of its folder (null: it has none), in `language` when it was
    *  written in it too (README.zh-CN.md), else its own; which languages it was written in */
   skillReadmeIn: (uid: string, language: string | null, projectId?: string | null) => {
-    const asked = new URLSearchParams({ ...(language ? { lang: language } : {}), ...(projectId ? { project: projectId } : {}) }).toString();
-    return call<{ readme: { path: string; text: string; language?: string } | null; languages?: string[] }>(`skills/${encodeURIComponent(uid)}/readme${asked ? `?${asked}` : ''}`);
+    const query = projectQuery(projectId);
+    if (language) query.set('lang', language);
+    return call<{ readme: { path: string; text: string; language?: string } | null; languages?: string[] }>(skillRoute(uid, '/readme', query));
   },
   /** where a picture or recording a skill's README shows is fetched from here (a path in its folder) */
   skillFileUrl: (uid: string, path: string, projectId?: string | null) =>
-    studioPath(`/api/skills/${encodeURIComponent(uid)}/files/${path.split('/').map(encodeURIComponent).join('/')}${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`),
+    studioPath(`/api/${skillRoute(uid, '/files/' + path.split('/').map(encodeURIComponent).join('/'), projectQuery(projectId))}`),
   /** a skill as a person reviews it before letting it in: its SKILL.md whole and its files */
   skillText: (uid: string, projectId?: string | null) =>
-    call<{ text: string; files: Array<{ path: string; size: number }>; more: number }>(`skills/${encodeURIComponent(uid)}/text${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`),
+    call<{ text: string; files: Array<{ path: string; size: number }>; more: number }>(skillRoute(uid, '/text', projectQuery(projectId))),
   /** a project's own skill allowed in that project, as its files are now, or no longer (src/skills.mjs allowProjectSkill) */
   allowProjectSkill: async (uid: string, projectId: string, on: boolean): Promise<void> => {
-    await call<{ on: boolean }>(`skills/${encodeURIComponent(uid)}/allow?project=${encodeURIComponent(projectId)}`, 'PUT', { on });
+    await call<{ on: boolean }>(skillRoute(uid, '/allow', projectQuery(projectId)), 'PUT', { on });
     seen.skills.delete(projectId);
     window.dispatchEvent(new Event(SKILLS_CHANGED));
   },
   setSkillInstalled: async (uid: string, installed: boolean): Promise<void> => {
-    await call<{ installed: boolean }>(`skills/${encodeURIComponent(uid)}/installed`, 'PUT', { installed });
+    await call<{ installed: boolean }>(skillRoute(uid, '/installed'), 'PUT', { installed });
     window.dispatchEvent(new Event(SKILLS_CHANGED));
   },
   /** one of the person's own skills, or a project's, moved to the trash */
   removeSkill: async (uid: string, projectId?: string | null): Promise<void> => {
-    await call<object>(`skills/${encodeURIComponent(uid)}${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`, 'DELETE');
+    await call<object>(skillRoute(uid, '', projectQuery(projectId)), 'DELETE');
     window.dispatchEvent(new Event(SKILLS_CHANGED));
   },
   /** asked as Studio opens, so a gallery opened later shows its examples and skills at once */

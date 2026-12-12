@@ -18,6 +18,7 @@ import { readPrefs } from 'openfilm/kernel/server/prefs';
 import { partsProxy, readyProxy, undecodable } from 'openfilm/kernel/server/proxies';
 import { gradedCopy, gradeSoon, madeCopy } from 'openfilm/kernel/seekable';
 import { isPreviewKey, previewDir } from './preview-cache.mjs';
+import { managedPreviewRoute } from './managed-preview.mjs';
 
 const BRIDGE = readFileSync(new URL('./bridge.js', import.meta.url), 'utf8');
 const STAGE = readFileSync(new URL('./stage.js', import.meta.url), 'utf8');
@@ -71,7 +72,9 @@ export function pageSource({ editorOrigin, policy }) {
     }),
     /* a stretch of the film rendered for the preview to play in its place (preview-cache.mjs): its cache, not the
        project's files */
-    route: ({ root, plain, req, res, query }) => {
+    route: async (input) => {
+      if (await managedPreviewRoute(input, policy())) return true;
+      const { root, plain, req, res, query } = input;
       const render = /^\/__film\/preview\/([0-9a-f]+)\.mp4$/.exec(plain);
       if (!render || !isPreviewKey(render[1])) return false;
       if (!folderFiles(previewDir(root), { headers: policy() })(req, res, `/${render[1]}.mp4`, query)) res.writeHead(403, policy()).end();

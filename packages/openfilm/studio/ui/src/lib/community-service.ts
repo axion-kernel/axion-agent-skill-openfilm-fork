@@ -4,7 +4,7 @@
  * Studio run from source with none (what needs it is not offered then, rather than failing); `offline`, none reached
  * (asked again when the window comes back to the front); `checking` until Studio said.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 
 export type CommunityService = 'checking' | 'available' | 'unavailable' | 'offline';

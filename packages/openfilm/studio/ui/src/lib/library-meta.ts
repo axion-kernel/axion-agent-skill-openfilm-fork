@@ -6,7 +6,7 @@
  *
  * Each change reads the library again (lib/saved refreshSaved), so every place showing it follows.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 import { refreshSaved, useSavedRevision } from './saved';
 import type { WorkspaceResource } from './workspace-resources';

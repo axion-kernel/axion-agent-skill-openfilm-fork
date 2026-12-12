@@ -4,7 +4,7 @@
  * `saved/take` with an `openfilm/` path); a look is written into the picked clips' style; a fade is one of the
  * timeline's transitions (lib/transitions), put on a cut.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 import type { Language } from '../i18n';
 import type { ResourceDragItem } from './resource-drag';

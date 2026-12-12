@@ -4,7 +4,7 @@
  * bytes come from, and the pane's changes made there. Read again whenever something is put in it from anywhere in
  * Studio, and when the window comes back (a file may have been put in its folder from the file manager).
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 import type { ImportProgress } from '@/components/MediaPool';
 import { studioHost } from './host';

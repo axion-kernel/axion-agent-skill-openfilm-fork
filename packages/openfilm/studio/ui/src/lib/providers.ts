@@ -4,7 +4,7 @@
  * Studio's server keeps the keys (studio/server/keys.mjs): this page sends a key once, when it is added, and only ever
  * gets back where a key comes from and its last four characters.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 import { studioHost } from './host.ts';
 import { currentLanguage, lookup, useLanguage, type Language } from '../i18n/index.ts';

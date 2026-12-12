@@ -5,7 +5,7 @@
  *
  * Read again whenever the library changes (lib/saved refreshSaved), so every place showing them follows.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 import { refreshSaved, SAVED, useSavedRevision } from './saved';
 

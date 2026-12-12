@@ -2,7 +2,7 @@
  * Small rules of the Projects page: how long its list is waited for, and when a card asks again for a poster that is
  * still being drawn.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioPath } from './studio-location.ts';
 import type { Project } from '@/api';
 
 /** How long the list is waited for before the page says it could not load it (and offers to try again). */

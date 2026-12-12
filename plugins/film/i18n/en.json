@@ -108,6 +108,7 @@
     "previewDetails": "Details",
     "previewFailed": "Something in the film can't be shown at this moment.",
     "previewPrevious": "This change couldn't be drawn; the picture is from before it",
+    "previewOpen": "Open film preview",
     "previewStageMount": "Drawing the first frame"
   },
   "settings": {

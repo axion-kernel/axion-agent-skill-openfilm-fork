@@ -13,12 +13,11 @@
 import { forwardRef, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { Film } from '../lib/records.ts';
-import { useT } from 'openfilm/studio/base';
+import { chromiumBased, hasManagedStudioTransport, openStudioFrame, useLanguage, useT } from 'openfilm/studio/base';
 import type { ClipSpan } from '../lib/film-shape';
 import type { Anchor, Sound } from './player';
 import { failsQuietly, heldNext, left, reloaded, scaleServes, shownAfter, shownOf, updateKeys, zoomedPageScale, type Frame } from './preview-frames';
 import { usePreviewPrefs } from '../lib/preview-prefs';
-import { chromiumBased } from 'openfilm/studio/base';
 import { PictureZoom } from '../lib/viewer-zoom';
 import { useSettledProblem } from './use-settled-problem';
 
@@ -145,7 +144,21 @@ type StillSeek = { key: number; t: number; seq: number; scrub: boolean; drawn?: 
 
 export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folder, stage, time, fps, onInfo, onKey, onError, onPlayed, onSpans, onUndecoded, onShown, waiting = false, filmUnavailable = false, managed = false, revision, onRevisionNeeded, children }, ref) {
   const t = useT();
+  const language = useLanguage();
   const origin = new URL(folder).origin;
+  const sidebarPreview = hasManagedStudioTransport();
+  const [openError, setOpenError] = useState(false);
+  const openPreview = async () => {
+    setOpenError(false);
+    try {
+      const entry = new URL('__film/managed-preview', folder);
+      entry.searchParams.set('lang', language);
+      entry.searchParams.set('ms', String(Math.round(time() * 1000)));
+      await openStudioFrame('preview', entry.pathname + entry.search);
+    } catch {
+      setOpenError(true);
+    }
+  };
   const [frames, setFrames] = useState<PreviewFrame[]>(managed ? [] : [{ key: 1, ready: false }]);
   const frameInfo = useRef(new Map<number, FilmInfo>());
   const elements = useRef(new Map<number, HTMLIFrameElement>());
@@ -667,13 +680,13 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
        behind the one in front: apps/desktop main.mjs); `data-drawing` (and `aria-busy`) until then, unless it failed
        (Studio holds the timeline left on screen while the next one's picture is drawing: lib/navigate showProjectHere) */
     <div className="stage-box" ref={box} data-film-drawn={shown ? '' : undefined}
-      {...(!shown && !failed && !filmUnavailable ? { 'data-drawing': '', 'aria-busy': true } : {})}>
+      {...(!sidebarPreview && !shown && !failed && !filmUnavailable ? { 'data-drawing': '', 'aria-busy': true } : {})}>
       <div className="stage" style={{ width: fit.w, height: fit.h }}>
         {/* the frames, clipped to the picture's whole-px box; each reaches BLEED px past it on every side, so the edge
             of a frame (a part of a device px a browser rounds its own way, a backdrop it paints under the film) is
             never on screen as a line along the picture */}
         <div className="stage-frames">
-        {(measured ? frames : []).map((f) => (
+        {(measured && !sidebarPreview ? frames : []).map((f) => (
           <iframe
             key={f.key}
             ref={refOf(f.key)}
@@ -699,7 +712,12 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
         ))}
         </div>
         {shown && !failed && !filmUnavailable ? children : null}
-        {!shown && !failed && !filmUnavailable ? <div className="cover"><span role="status" className="text-sweep">{t('plugin.film.project.previewStageMount')}</span></div> : null}
+        {sidebarPreview && !filmUnavailable ? (
+          <div className="cover">
+            <button type="button" className="side-page-primary" onClick={() => void openPreview()}>{t('plugin.film.project.previewOpen')}</button>
+            {openError ? <p role="alert">{t('plugin.film.project.previewFailed')}</p> : null}
+          </div>
+        ) : !shown && !failed && !filmUnavailable ? <div className="cover"><span role="status" className="text-sweep">{t('plugin.film.project.previewStageMount')}</span></div> : null}
         {showError && managed && shown && !shown.error ? (
           <details className="absolute left-2 top-2 z-[3] max-w-[min(24rem,90%)] rounded-md bg-black/75 px-2.5 py-1.5 text-[11.5px] text-white/85">
             <summary className="cursor-pointer">{t('plugin.film.project.previewPrevious')}</summary>

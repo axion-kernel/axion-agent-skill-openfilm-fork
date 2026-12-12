@@ -8,7 +8,7 @@
  * The StudioRef itself, but its picture, rides along as `data`, so what the chat sends back (show it, light it) reaches
  * the code that knows it as before.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import type { StudioCommand, StudioRef } from './host.ts';
 import { clock, referenceId, type Reference, type ReferenceCard } from './references.ts';
 import { linkOfCommand, parseLink } from './links.ts';

@@ -12,7 +12,7 @@
  * Views are gathered and sent every few seconds, and as the window is put away. The counts come back with the
  * Community's (lib/community-social `views`) within seconds.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 
 /** How long a post must be on the screen to be seen (the display industry's viewable impression: half of it, a second). */

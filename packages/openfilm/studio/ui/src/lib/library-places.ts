@@ -4,7 +4,7 @@
  * them), in the person's order. The order is a list of keys, `saved/<folder>` and `pack:<group>`; OpenFilm's own packs
  * taken out are `hidden`. The first folder gets the person's word for it the first time any window reads them.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 import { OWN_PACKS } from './own-packs';
 import { useT } from '@/i18n';

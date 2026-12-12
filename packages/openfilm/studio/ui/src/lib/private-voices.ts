@@ -1,5 +1,5 @@
 /** Private voices: recordings kept on this computer, spoken by OpenFilm's service (studio/server/voices.mjs). */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 import type { LibraryVoice, VoiceAccess } from './library-voices';
 import { useProviders } from './providers.ts';

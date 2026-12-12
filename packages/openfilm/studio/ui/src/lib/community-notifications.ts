@@ -20,7 +20,7 @@
  * The activity is the OpenFilm account's in use (lib/community-profiles): another switched to, what was told of the
  * one before goes and the new one's is read; which reviews were seen is kept per account.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 import { shareApi, type Submission } from './community-share';
 import { currentAccount, onAccountChange } from './community-profiles';

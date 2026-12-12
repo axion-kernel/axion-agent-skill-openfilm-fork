@@ -5,7 +5,7 @@
  * own key (Settings › Services, lib/providers). A voice chosen is a reference in the chat (lib/host StudioRef `voice`): the
  * agent makes the voice-over in it.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 import type { StudioRef } from './host';
 import { libraryUrl } from './library.ts';

@@ -4,7 +4,7 @@
  * with how each review went. Also what was asked to be shared from a menu, until the Community window's Publish page
  * takes it up.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 import { openPlugins } from './plugins-window.ts';
 import { SourceError } from './project-sources.ts';

@@ -108,6 +108,7 @@
     "previewDetails": "详情",
     "previewFailed": "影片里有内容此刻画不出来。",
     "previewPrevious": "这次改动没画出来，画面还是改动前的",
+    "previewOpen": "打开影片预览",
     "previewStageMount": "正在绘制第一帧"
   },
   "settings": {

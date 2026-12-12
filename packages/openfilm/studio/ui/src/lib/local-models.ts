@@ -3,7 +3,7 @@
  * (studio/server/local-models.mjs): each installed or not, an installed one on or off, and one coming with how much of
  * it is here.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import React from 'react';
 
 /** What a local model is for, wherever they are grouped. */

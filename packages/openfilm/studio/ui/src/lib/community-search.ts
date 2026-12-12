@@ -1,4 +1,4 @@
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 import { byIds } from './community-feed.ts';
 

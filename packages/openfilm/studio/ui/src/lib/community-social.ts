@@ -6,7 +6,7 @@
  *
  * One store for the whole page: a like given on an item's page shows on its card at once.
  */
-import { studioFetch, studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from './studio-location.ts';
 import * as React from 'react';
 import type { Example } from './project-sources';
 import { askedToSignIn, requireAccount } from './sign-in-gate';
