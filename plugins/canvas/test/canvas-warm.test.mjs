@@ -258,3 +258,33 @@ test('a failed optional canvas preload leaves the edit usable', { timeout: 120_0
     assert.equal(await page.locator('[data-studio-canvas]').count(), 0);
   });
 });
+
+test('a board whose first read fails can retry without replacing its saved contents', { timeout: 120_000 }, async () => {
+  const note = { id: 'retained', x: 40, y: 50, w: 300, h: 160, text: 'Keep this saved note' };
+  await withBoard([note], async ({ page, url, path, file, board }) => {
+    let failRead = true;
+    const writes = [];
+    await page.route('**' + path, async (route) => {
+      const method = route.request().method();
+      if (method === 'PUT') writes.push(route.request().postDataJSON());
+      if (method === 'GET' && failRead) {
+        await route.fulfill({ status: 200, contentType: 'text/html', body: '<html>Temporary response</html>' });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.goto(url);
+    await page.locator('[data-work-mode="cut"]').waitFor();
+    await showWorkbench(page, 'canvas', { dispatch: true });
+    const retry = page.getByRole('button', { name: 'Load again', exact: true });
+    await retry.waitFor();
+    assert.equal(await page.locator('[data-studio-canvas]').getAttribute('data-canvas-ready'), '1');
+    assert.equal(await readFile(file, 'utf8'), board);
+    failRead = false;
+    await retry.click();
+    await page.getByText(note.text, { exact: true }).waitFor();
+    assert.deepEqual(writes, []);
+    assert.equal(await readFile(file, 'utf8'), board);
+  });
+});

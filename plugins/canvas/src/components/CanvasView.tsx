@@ -128,6 +128,7 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
   /** New videos share the last shape chosen here for as long as this canvas is open. */
   const lastVideoRatio = React.useRef<string | undefined>(undefined);
   const [ready, setReady] = React.useState(false);
+  const [loadFailed, setLoadFailed] = React.useState(false);
   /* the board is seen once it is fitted to what is on it: never first drawn close up and then pulled out to all of it */
   const [fitted, setFitted] = React.useState(false);
   /* Warming may lay out overlapping nodes, but must not save that layout before the board is ever opened. */
@@ -179,7 +180,7 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
   const saved = React.useRef('');
   /* the board as last read or written here, with its revision: what a write goes over, and what a change made
      elsewhere since (an agent's steps, another window) is merged from (lib/canvas mergeCanvasDocs) */
-  const base = React.useRef<{ board: string; doc: CanvasDoc; rev?: string } | null>(null);
+  const base = React.useRef<{ board: string; doc: CanvasDoc; rev: string } | null>(null);
   /* the board's writes, one after the other */
   const saving = React.useRef<Promise<unknown>>(Promise.resolve());
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -256,13 +257,15 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
     let mine = doc;
     for (let tries = 0; tries < 5; tries++) {
       const had = base.current?.board === board ? base.current : null;
-      const r = await canvasApi.putCanvas(projectId, mine, board, had?.rev);
+      if (!had) throw new Error(t('plugin.canvas.canvas.loadFailed'));
+      const r = await canvasApi.putCanvas(projectId, mine, board, had.rev);
       if (!r.stale) {
-        base.current = { board, doc: readCanvasDoc(r), ...(r.rev === undefined ? {} : { rev: r.rev }) };
+        if (typeof r.rev !== 'string') throw new Error('The canvas write did not return a board revision.');
+        base.current = { board, doc: readCanvasDoc(r), rev: r.rev };
         return { doc: mine, merged: mine !== doc };
       }
       const theirs = readCanvasDoc(r.canvas);
-      mine = mergeCanvasDocs(had?.doc ?? theirs, mine, theirs);
+      mine = mergeCanvasDocs(had.doc, mine, theirs);
       base.current = { board, doc: theirs, rev: r.rev };
     }
     throw new Error('the canvas kept changing as it was written');
@@ -333,6 +336,9 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
   React.useEffect(() => {
     let live = true;
     const version = editVersion.current;
+    base.current = null;
+    setReady(false);
+    setLoadFailed(false);
     setFitted(false);
     const key = `${projectId}/${boardId}/${loads}`;
     /* StrictMode replays setup before the first request resolves. Reuse only that in-flight read, never a stale board. */
@@ -345,7 +351,7 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
     void pendingBoard.current.promise.then((raw) => {
       if (!live) return;
       const doc = readCanvasDoc(raw);
-      base.current = { board: boardId, doc, ...(raw.rev === undefined ? {} : { rev: raw.rev }) };
+      base.current = { board: boardId, doc, rev: raw.rev };
       saved.current = canvasKey(doc);
       history.current = emptyHistory();
       show(doc);
@@ -369,8 +375,7 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
       setFitted(true);
       /* a board that is not there (any more): the first */
       if (e instanceof ApiError && e.status === 404 && boardId !== MAIN_BOARD) { setBoardId(MAIN_BOARD); keepLastBoard(projectId, MAIN_BOARD, conversation); return; }
-      setReady(true);
-      onError(t('plugin.canvas.canvas.saveFailed').replace('{error}', e instanceof Error ? e.message : String(e)));
+      setLoadFailed(true);
     });
     return () => { live = false; };
   }, [projectId, boardId, loads]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -398,7 +403,7 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
       if (boardRef.current !== board) return;
       const theirs = readCanvasDoc(raw);
       const had = base.current?.board === board ? base.current : null;
-      base.current = { board, doc: theirs, ...(raw.rev === undefined ? {} : { rev: raw.rev }) };
+      base.current = { board, doc: theirs, rev: raw.rev };
       saved.current = canvasKey(theirs);
       /* the person's own since: kept over it (written once shown, the save below finding it is not what is there) */
       const doc = reset || !had ? theirs : mergeCanvasDocs(had.doc, docNow(), theirs);
@@ -426,7 +431,7 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
 
   /* written a moment after the last change that says something new (a selection says nothing) */
   React.useEffect(() => {
-    if (!ready || !opened.current || nodes.some((node) => node.resizing)) return undefined;
+    if (!ready || base.current?.board !== boardId || !opened.current || nodes.some((node) => node.resizing)) return undefined;
     const doc = fromFlow(nodes, edges);
     const key = canvasKey(doc);
     if (key === saved.current) return undefined;
@@ -2291,7 +2296,14 @@ function BoardView({ shown = true, projectId, conversation = null, folder, files
             style={{ left: cutAt.x, top: cutAt.y }}><Scissors size={15} /></button>
         ) : null}
         {viewed ? <Viewer file={viewed} sources={sources} onClose={() => setViewing(null)} /> : null}
-        {!fitted ? <CanvasLoading /> : null}
+        {loadFailed ? (
+          <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-[var(--bg-panel)]">
+            <p role="alert" className="text-[13px] text-[var(--text)]">{t('plugin.canvas.canvas.loadFailed')}</p>
+            <button type="button" className="side-page-primary" onClick={() => reloadBoard.current()}>
+              {t('plugin.canvas.canvas.reload')}
+            </button>
+          </div>
+        ) : !fitted ? <CanvasLoading /> : null}
         <input ref={pickerRef} type="file" multiple hidden />
       </div>
     </BoardContext.Provider>

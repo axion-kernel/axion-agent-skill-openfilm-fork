@@ -25,7 +25,13 @@ export type BoardPut = { nodes: unknown; edges: unknown; rev?: string; stale?: u
 
 export const canvasApi = {
   /** a board (`.openfilm/canvas.json` the first, `main`), read and written whole; `rev`, the revision read or written */
-  canvas: (id: string, board = 'main') => canvas.get<{ nodes: unknown; edges: unknown; rev?: string }>(`${p(id)}/boards/${one(board)}`),
+  canvas: async (id: string, board = 'main') => {
+    const doc = await canvas.get<{ nodes: unknown; edges: unknown; rev?: string }>(`${p(id)}/boards/${one(board)}`);
+    if (typeof doc.rev !== 'string' || !Array.isArray(doc.nodes) || !Array.isArray(doc.edges)) {
+      throw new Error('The canvas response did not contain a board revision.');
+    }
+    return { ...doc, rev: doc.rev };
+  },
   /** written over `base`, the revision it was read as: changed since, it is not written, and what is there comes back
       (`stale`) to be merged with (boards.mjs) */
   putCanvas: (id: string, doc: { nodes: unknown[]; edges: unknown[] }, board = 'main', base?: string) =>
