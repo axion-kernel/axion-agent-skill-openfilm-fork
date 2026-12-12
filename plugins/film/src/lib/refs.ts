@@ -4,8 +4,7 @@
  * pane, a subtitle line or words in it, each with the picture its pill shows. Built here from what the editor already knows, so the rules (which
  * clips a range or a box takes in, which frame stands for a clip) are the same wherever the reference comes from.
  */
-import { studioPath } from 'openfilm/studio/base';
-import { stillUrl, type StageBox } from 'openfilm/studio';
+import { stillUrl, studioPath, type StageBox } from 'openfilm/studio';
 import type { FilmRef } from './film-references.ts';
 import { filmSrcIsStill, parseFilmDocLoc } from './film.ts';
 import type { StageElement } from './stage-types.ts';

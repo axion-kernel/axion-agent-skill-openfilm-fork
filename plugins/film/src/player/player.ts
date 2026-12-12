@@ -35,7 +35,7 @@ import { SPEED_MAX, SPEED_MIN } from '../lib/playback-speed.ts';
 import { MEDIA_RATE_MAX, MEDIA_RATE_MIN, levelAt, mediaPlays, type VolumePoint } from '../../lib/film-doc.mjs';
 import { RATE, limiterLatency, type Step } from 'openfilm/kernel/sound-engine';
 import type { BusMessage } from './sound-worklet.ts';
-import { loadStudioAudioWorklet } from 'openfilm/studio/base';
+import { loadStudioAudioWorklet } from 'openfilm/studio';
 
 /** Sounds fetched at once; the others wait, the ones nearest to where the film is first. */
 const FETCHES = 3;

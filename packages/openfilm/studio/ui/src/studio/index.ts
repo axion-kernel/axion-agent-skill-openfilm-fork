@@ -414,6 +414,7 @@ export { shortcutHint } from '@/lib/shortcut-hint';
  * `waveBarPx`), its level as a meter shows it (`channelLevel`, `holdPeak`, `meterPosition`…).
  */
 export { mediaFetch, mediaImage } from '@/lib/media-queue';
+export { loadStudioAudioWorklet, studioFetch, studioPath } from '@/lib/studio-location';
 export { retryImage } from '@/lib/retry-image';
 export { waveBarPx, waveformColumns } from '@/lib/waveform-columns';
 export { METER_FLOOR_DB, METER_MARKS, channelLevel, fallTo, formatDb, holdPeak, meterPosition, type HeldPeak } from '@/lib/audio-levels';

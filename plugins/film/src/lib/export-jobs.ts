@@ -2,7 +2,7 @@
  * Exports run on this machine, in Studio's server (plugins/film/server/exports.mjs): the dialog queues them, the tray
  * follows them (the project's event stream says every change of a job), cancels them, and opens what they made.
  */
-import { studioFetch, studioPath } from 'openfilm/studio/base';
+import { formatDuration, studioFetch, studioPath } from 'openfilm/studio';
 import type { FilmFrameFill, FilmFrameId } from './film-frame';
 import type { ExportQuality, ExportVideoCodec } from './export-spec';
 
@@ -183,8 +183,6 @@ export function formatBytes(n: number): string {
   if (mb < 1023.5) return `${mb.toFixed(mb < 10 ? 1 : 0)} MB`;
   return `${(n / (1024 ** 3)).toFixed(2)} GB`;
 }
-
-import { formatDuration } from 'openfilm/studio';
 
 export { formatDuration };
 

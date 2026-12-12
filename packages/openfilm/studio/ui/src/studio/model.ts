@@ -11,6 +11,7 @@
  *             them)
  */
 export { mediaFetch, mediaImage } from '../lib/media-queue.ts';
+export { loadStudioAudioWorklet, studioFetch, studioPath } from '../lib/studio-location.ts';
 export { isName, isUid } from '../../../../src/plugin-rules.mjs';
 export * from '../lib/key-press.ts';
 export {

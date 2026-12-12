@@ -7,10 +7,9 @@
  * A picture the server cannot make a small copy of (a kind its ffmpeg does not read) is drawn from its file, as
  * before; an SVG always is (it is drawn, not decoded, at any size).
  */
-import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 
-import { mediaImage } from 'openfilm/studio';
+import { mediaImage, studioPath } from 'openfilm/studio';
 
 /** The picture files the server is asked a small copy of. */
 const SMALL_COPY = /\.(png|jpe?g|bmp|webp|avif|gif)$/i;

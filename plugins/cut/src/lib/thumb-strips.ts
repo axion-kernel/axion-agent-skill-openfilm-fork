@@ -11,10 +11,9 @@
  * A file whose key frames are far apart has a first strip of those alone, there in a moment, and a closer one made
  * behind it (the server says so: `closer`): asked for again a little later, it takes the first one's place.
  */
-import { studioPath } from 'openfilm/studio/base';
 import * as React from 'react';
 
-import { mediaFetch, mediaImage } from 'openfilm/studio';
+import { mediaFetch, mediaImage, studioPath } from 'openfilm/studio';
 
 /** A strip as loaded: its image's address, its grid, each picture's size, and each one's moment in the file (ms). */
 export type ThumbStrip = { url: string; cols: number; rows: number; w: number; h: number; times: readonly number[] };
