@@ -7,11 +7,12 @@ import { DESKTOP_TITLEBAR_HEIGHT, workspaceChatWidth } from '../../../packages/o
 import { linkIntoPart, referenceIntoPart, referenceOutOfPart } from '../../../packages/openfilm/studio/ui/src/lib/references.ts';
 
 const bridgeSource = readFileSync(new URL('../shell/bridge.ts', import.meta.url), 'utf8');
+const locationSource = readFileSync(new URL('../../../packages/openfilm/studio/ui/src/lib/studio-location.ts', import.meta.url), 'utf8');
 const apiSource = readFileSync(new URL('../../../packages/openfilm/studio/ui/src/api.ts', import.meta.url), 'utf8');
 
 // Run the real bridge and API together; only their native, DOM and network boundaries are replaced.
 function loadSource(context, source) {
-  const js = ts.transpileModule(source.replace(/^import .*;\n/gm, ''), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
+  const js = ts.transpileModule(source.replace(/^import .*;\r?\n/gm, ''), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
   vm.runInContext(js.replace(/^export /gm, '').replace(/^\{\s*\};?$/gm, ''), context);
 }
 function harness(pathname = '/projects/a') {
@@ -19,7 +20,7 @@ function harness(pathname = '/projects/a') {
   const events = new Map();
   const element = () => ({ style: {}, dataset: {}, toggleAttribute() {} });
   const column = element();
-  const location = { pathname, protocol: 'http:', host: 'localhost:4787' };
+  const location = new URL(pathname, 'http://localhost:4787');
   const native = {
     platform: 'linux',
     hello: async () => ({ chatOpen: true, chatWidth: 420, chatMin: 340, studioMin: 640, fullScreen: false }),
@@ -29,12 +30,12 @@ function harness(pathname = '/projects/a') {
   };
   const context = vm.createContext({
     window: { openfilmNative: native },
-    location,
+    location, URL,
     history: Object.fromEntries(['pushState', 'replaceState'].map((method) => [method, (_state, _title, url) => { location.pathname = url; }])),
-    document: { documentElement: element(), getElementById: () => column, createElement: element, head: { append() {} } },
+    document: { documentElement: element(), getElementById: () => column, querySelector: () => null, createElement: element, head: { append() {} } },
     MutationObserver: class { observe() {} },
     WebSocket: class {
-      constructor(url) { this.url = url; sockets.push(this); }
+      constructor(url) { this.url = String(url); sockets.push(this); }
       close() { this.closed = true; }
       emit(event) { this.onmessage({ data: JSON.stringify(event) }); }
     },
@@ -56,6 +57,7 @@ function harness(pathname = '/projects/a') {
   });
   loadSource(context, bridgeSource);
   context.studioHost = context.window.openfilmHost;
+  loadSource(context, locationSource);
   loadSource(context, apiSource);
   const api = vm.runInContext('api', context);
   const projectEvents = vm.runInContext('projectEvents', context);
@@ -171,6 +173,7 @@ test('the shared project stream updates chat for a rename in another page', asyn
   h.subscribe('a', (event) => received.push(event.type));
   h.subscribe('a');
   assert.equal(h.sockets.length, 1);
+  assert.equal(h.sockets[0].url, 'ws://localhost:4787/api/projects/a/events');
   const renamed = project('Renamed elsewhere');
   h.sockets[0].emit({ type: 'project', project: renamed });
   h.sockets[0].emit({ type: 'followed', file: null, rev: '' });
