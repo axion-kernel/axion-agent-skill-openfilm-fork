@@ -9,10 +9,10 @@ The workspace-scoped service declares a prefix-aware `studio` endpoint. A reques
 1. Run `pnpm install --frozen-lockfile` from the repository root.
 2. Run `pnpm --filter openfilm build:ui`.
 3. Run `pnpm pack --pack-destination <output-directory>` from `packages/openfilm`.
-4. Copy `axion/skill` to staging and install the resulting OpenFilm archive in the staged Skill's `service/backend` directory, using `npm install --omit=dev <openfilm-archive>`. The launcher resolves `openfilm/server` from that installation.
+4. Install the built archive in the trusted Node package prefix with `npm install --prefix <node-prefix> --omit=dev <openfilm-archive>`. Supply that prefix's `node_modules` through the standard `NODE_PATH` of the host's UserService process environment. Publish `axion/skill` to the Skill catalog. The launcher resolves `openfilm/server` from the prepared runtime.
 
 Run `node --test packages/openfilm/studio/server/public-browser.test.mjs` to check the native and mounted request paths.
 
 ## Integration status
 
-The mounted editor preserves Studio's own authentication. The service card is ready for production use once the UserService-to-application authorization and the independent preview and plugin browser origins have been integrated and verified through the side panel. The launcher publishes only the editor endpoint during development.
+The mounted editor accepts the workspace owner's request proof from the UserService proxy. Each launch gets its own verification key. The editor checks the proof on HTTP and WebSocket requests, and native Studio continues to use its own authentication. The launcher publishes the editor endpoint. Preview and plugins still need independent browser origins and end-to-end verification through the side panel.

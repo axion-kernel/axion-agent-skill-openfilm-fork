@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { isAbsolute, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { authorizeBrowser } from './browser-proof.mjs';
 
 const data = process.env.AXION_SKILL_DATA_DIR;
 const handshake = process.env.AXION_SERVICE_HANDSHAKE;
 const token = process.env.AXION_SERVICE_TOKEN;
-if (!data || !isAbsolute(data) || !handshake || !isAbsolute(handshake) || !token) {
+const browserKey = process.env.AXION_SERVICE_BROWSER_KEY;
+if (!data || !isAbsolute(data) || !handshake || !isAbsolute(handshake) || !token || !/^[a-f\d]{64}$/.test(browserKey ?? '')) {
   throw new Error('OpenFilm Studio must be started by the UserService runtime');
 }
+delete process.env.AXION_SERVICE_BROWSER_KEY;
 
 for (const [name, folder] of Object.entries({
   OPENFILM_HOME: 'studio', OPENFILM_SHARED_HOME: 'shared', OPENFILM_LIBRARY: 'projects',
@@ -20,8 +25,12 @@ for (const [name, folder] of Object.entries({
 process.env.OPENFILM_NO_BROWSER = '1';
 process.env.OPENFILM_NO_UPDATE_CHECK = '1';
 
-const { forwardedBrowserMount, startStudio } = await import('openfilm/server');
-const studio = await startStudio({ port: 0, advertise: true, stays: true, readinessToken: token, browserMount: forwardedBrowserMount });
+const modulePath = createRequire(import.meta.url).resolve('openfilm/server');
+const { forwardedBrowserMount, startStudio } = await import(pathToFileURL(modulePath).href);
+const studio = await startStudio({
+  port: 0, advertise: true, stays: true, readinessToken: token, browserMount: forwardedBrowserMount,
+  browserOwner: (request, mount) => authorizeBrowser(browserKey, request, mount),
+});
 const temporary = `${handshake}.${randomUUID()}.tmp`;
 try {
   await writeFile(temporary, JSON.stringify({

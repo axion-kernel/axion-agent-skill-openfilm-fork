@@ -7,3 +7,4 @@ endpoints:
   - name: studio
     mount: prefix-aware
     ready: /_studio_ready
+    browser_proof: true

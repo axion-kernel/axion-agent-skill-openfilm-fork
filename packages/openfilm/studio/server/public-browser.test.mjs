@@ -1,11 +1,12 @@
 import { strict as assert } from 'node:assert';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { forwardedBrowserMount } from './public-browser.mjs';
+import { authorizeBrowser } from '../../../../axion/skill/service/backend/browser-proof.mjs';
 
 const prefix = '/skills/openfilm/studio';
 const publicHost = 'studio.example.test';
@@ -48,8 +49,12 @@ test('Studio accepts mounted and native sessions with their own browser origin',
   await writeFile(join(editorDir, 'assets', 'entry.js'), 'export {};');
   const { startStudio } = await import('./server.mjs');
   const key = randomUUID();
+  const browserKey = randomBytes(32).toString('hex');
   const readinessToken = randomUUID();
-  const studio = await startStudio({ port: 0, key, editorDir, readinessToken, browserMount: forwardedBrowserMount });
+  const studio = await startStudio({
+    port: 0, key, editorDir, readinessToken, browserMount: forwardedBrowserMount,
+    browserOwner: (request, mount) => authorizeBrowser(browserKey, request, mount),
+  });
   try {
     const editor = await fetch(studio.origin, { headers: forwarded });
     assert.equal(editor.status, 200);
@@ -71,12 +76,28 @@ test('Studio accepts mounted and native sessions with their own browser origin',
     for (const cookie of cookies) assert.ok(cookie.includes(`Path=${prefix}/;`));
     const authorization = { ...forwarded, Cookie: cookies[0].split(';', 1)[0], Origin: origin };
     assert.equal((await fetch(`${studio.origin}/api/version`, { headers: forwarded })).status, 401);
+    const versionPath = '/api/version?check=%32';
+    const managed = { ...forwarded, Origin: origin, ...browserProof(browserKey, versionPath) };
+    assert.equal((await fetch(new URL(versionPath, studio.origin), { headers: managed })).status, 200);
+    assert.equal((await fetch(new URL('/api/version?check=2', studio.origin), { headers: managed })).status, 401);
+    assert.equal((await fetch(new URL(versionPath, studio.origin), {
+      headers: { ...managed, ...browserProof(key, versionPath) },
+    })).status, 401);
+    assert.equal((await fetch(new URL(versionPath, studio.origin), {
+      headers: { ...managed, ...browserProof(browserKey, versionPath, -1) },
+    })).status, 401);
+    assert.equal((await fetch(new URL(versionPath, studio.origin), {
+      headers: { ...managed, 'x-forwarded-prefix': '/different' },
+    })).status, 401);
     assert.equal((await fetch(`${studio.origin}/api/version`, { headers: authorization })).status, 200);
     assert.equal((await fetch(`${studio.origin}/api/unrecognized`, {
       method: 'POST', headers: { ...authorization, Origin: 'https://another.test' },
     })).status, 403);
     assert.equal(await upgradeStatus(studio.origin, authorization), 101);
     assert.equal(await upgradeStatus(studio.origin, { ...authorization, Origin: 'https://another.test' }), 401);
+    const managedUpgrade = { ...forwarded, Origin: origin, ...browserProof(browserKey, '/api/events') };
+    assert.equal(await upgradeStatus(studio.origin, managedUpgrade), 101);
+    assert.equal(await upgradeStatus(studio.origin, { ...managedUpgrade, Origin: 'https://another.test' }), 401);
 
     const nativeSignIn = await fetch(open, { redirect: 'manual' });
     const nativeRoute = new URL(nativeSignIn.headers.get('location'), studio.origin);
@@ -88,6 +109,13 @@ test('Studio accepts mounted and native sessions with their own browser origin',
     await rm(root, { recursive: true, force: true });
   }
 });
+
+function browserProof(key, path, validFor = 10) {
+  const expiry = Math.floor(Date.now() / 1000) + validFor;
+  const input = ['v1', expiry, 'studio', 'GET', path, origin, prefix].join('\n');
+  const signature = createHmac('sha256', key).update(input).digest('hex');
+  return { 'x-axion-service-browser-proof': `v1.${expiry}.${signature}` };
+}
 
 function upgradeStatus(studio, headers) {
   return new Promise((resolve, reject) => {
