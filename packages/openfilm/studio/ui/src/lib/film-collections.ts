@@ -8,7 +8,7 @@
  * changed and deleted there. What is playing (`usePlaying`) is the collection the person started, how (shuffled, round
  * again) and in what order: a film's page shows it beside the film and plays the next one when one ends.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { listsGrew, useCommunityIndexEra } from './community-live';
 import { openExample } from './plugins-window';
@@ -33,7 +33,7 @@ export const filmOfEntry = (entry: string): string => {
 };
 
 async function call<T>(path: string, method = 'GET', json?: unknown): Promise<T> {
-  const res = await fetch(studioPath(`/api/community/${path}`), { method, ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }) });
+  const res = await studioFetch(studioPath(`/api/community/${path}`), { method, ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }) });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new SourceError(String(body.error ?? `Studio answered ${res.status}`), res.status, typeof body.code === 'string' ? body.code : null);
   return body as T;

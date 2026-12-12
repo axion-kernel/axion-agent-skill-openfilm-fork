@@ -6,7 +6,7 @@
  *
  * Each change reads the library again (lib/saved refreshSaved), so every place showing it follows.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { refreshSaved, useSavedRevision } from './saved';
 import type { WorkspaceResource } from './workspace-resources';
@@ -29,7 +29,7 @@ export interface LibraryCollection {
 export interface LibraryShelf { tags: { name: string; count: number }[]; collections: LibraryCollection[]; total: { files: number; bytes: number } }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(studioPath(`/api/saved/${path}`), { method, cache: 'no-store', ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+  const response = await studioFetch(studioPath(`/api/saved/${path}`), { method, cache: 'no-store', ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
   const value = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error((value as { error?: string }).error ?? `Studio answered ${response.status}`);
   return value as T;

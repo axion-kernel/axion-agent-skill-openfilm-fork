@@ -11,7 +11,7 @@
  *   GET  /api/skills?project=<id>   → { skills } (the project's, the person's own, the official ones)
  *   POST /api/projects/:id/locate { path } → { project }
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import { refreshPlugins, type PluginExample, type PluginTab, type Profile } from './plugins.ts';
 import type { Featured } from './community-featured.ts';
 import type { BlockDecl } from '../../../../src/plugin-blocks.mjs';
@@ -195,7 +195,7 @@ export class SourceError extends Error {
 }
 
 async function call<T>(path: string, method = 'GET', json?: unknown, timeout?: number): Promise<T> {
-  const res = await fetch(studioPath(`/api/${path}`), {
+  const res = await studioFetch(studioPath(`/api/${path}`), {
     method,
     ...(timeout ? { signal: AbortSignal.timeout(timeout) } : {}),
     ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }),

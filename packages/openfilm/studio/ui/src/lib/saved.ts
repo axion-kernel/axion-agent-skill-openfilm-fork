@@ -4,7 +4,7 @@
  * bytes come from, and the pane's changes made there. Read again whenever something is put in it from anywhere in
  * Studio, and when the window comes back (a file may have been put in its folder from the file manager).
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React from 'react';
 import type { ImportProgress } from '@/components/MediaPool';
 import { studioHost } from './host';
@@ -95,7 +95,7 @@ export function useSavedListing(on: boolean, probe = true, options: { at?: strin
     const params = new URLSearchParams({ at: at ? `${SAVED}/${at}` : SAVED });
     if (view) params.set('view', view);
     if (query.trim()) params.set('q', query.trim());
-    const timer = setTimeout(() => { void fetch(studioPath(`/api/saved/files?${params}`), { cache: 'no-store', signal: abort.signal }).then(async response => {
+    const timer = setTimeout(() => { void studioFetch(studioPath(`/api/saved/files?${params}`), { cache: 'no-store', signal: abort.signal }).then(async response => {
       if (!response.ok) throw new Error('listing failed');
       return response.json() as Promise<ScopedFiles & { folder?: string }>;
     }).then(body => {
@@ -170,7 +170,7 @@ const send = (method: string, url: string, body: unknown) => fetch(url, { method
 /** The media pane's changes, made in the library; each reads it again. */
 export const savedActions = {
   move: async (from: string, to: string) => { const r = await result(await send('PATCH', studioPath('/api/saved/files'), { from, to })); refreshSaved(); return r; },
-  remove: async (path: string) => { const r = await result(await fetch(studioPath(`/api/saved/files?path=${enc(path)}`), { method: 'DELETE' })); refreshSaved(); return r; },
+  remove: async (path: string) => { const r = await result(await studioFetch(studioPath(`/api/saved/files?path=${enc(path)}`), { method: 'DELETE' })); refreshSaved(); return r; },
   newFolder: async (path: string) => { const r = await result(await send('POST', studioPath('/api/saved/folders'), { path })); refreshSaved(); return r; },
   reveal: (path: string, original = false) => { void send('POST', studioPath('/api/saved/reveal'), { path, original }); },
   relink: async (path: string, to: string) => { const res = await send('POST', studioPath('/api/saved/relink'), { path, to }); if (!res.ok) throw new Error(String((await res.json()).error)); refreshSaved(); },
@@ -183,7 +183,7 @@ export const savedActions = {
     if (!r.ok) throw new Error(body.error ?? 'failed');
     return body.landed ?? [];
   },
-  folders: async (at: string): Promise<string[]> => { const response = await fetch(studioPath(`/api/saved/files?at=${enc(at ? `${SAVED}/${at}` : SAVED)}`)); if (!response.ok) throw new Error('Could not read this folder.'); const body = await response.json() as FilesListing; return body.folders.map(path => path.slice(SAVED.length + 1)); },
+  folders: async (at: string): Promise<string[]> => { const response = await studioFetch(studioPath(`/api/saved/files?at=${enc(at ? `${SAVED}/${at}` : SAVED)}`)); if (!response.ok) throw new Error('Could not read this folder.'); const body = await response.json() as FilesListing; return body.folders.map(path => path.slice(SAVED.length + 1)); },
   transfer: async (paths: string[], into: string, mode: 'copy' | 'link'): Promise<string[]> => {
     const r = await send('POST', studioPath('/api/saved/files/transfer'), { paths, into, mode });
     const body = await r.json().catch(() => ({})) as { landed?: string[]; error?: string };
@@ -252,7 +252,7 @@ export function useStarredSaved(): ReadonlySet<string> {
   React.useEffect(() => {
     if (readingStars) return;
     readingStars = true;
-    void fetch(studioPath('/api/saved/star'), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null), () => null)
+    void studioFetch(studioPath('/api/saved/star'), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null), () => null)
       .then((body: { paths?: string[] } | null) => { if (body && Array.isArray(body.paths)) { starredPaths = new Set(body.paths); tellStars(); } })
       .finally(() => { readingStars = false; });
   }, [revision]);

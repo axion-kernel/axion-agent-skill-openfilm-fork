@@ -227,9 +227,9 @@ const HIDDEN_SPREAD_MS = 30_000;
  * its memory only: run.json names the agents' key (projects.mjs agentKeyOf, `keyKind: 'agent'`), so no file holds a
  * key to the person's say. `release`: an app's own processes in a project folder (its agent between turns) let go of
  * it, before the folder is renamed. `openPath`: a project file opened in its app (`played`), or shown in the file manager. Resolves once both servers listen.
- * @param {{ port?: number, key?: string, openBrowser?: (url: string) => void, openPath?: (file: string, played: boolean) => void, advertise?: boolean, onQuit?: () => void, stays?: boolean, editorDir?: string, working?: () => string[], askAgent?: import('./get.mjs').AskAgent, indexMedia?: boolean, sealer?: import('./keys.mjs').Sealer, keepKey?: boolean, release?: (path: string) => Promise<void>, browserMount?: (request: Req) => import('./public-browser.mjs').PublicBrowserMount | null, browserOwner?: (request: Req, mount: import('./public-browser.mjs').PublicBrowserMount) => boolean, readinessToken?: string }} [options]
+ * @param {{ port?: number, key?: string, openBrowser?: (url: string) => void, openPath?: (file: string, played: boolean) => void, advertise?: boolean, onQuit?: () => void, stays?: boolean, editorDir?: string, working?: () => string[], askAgent?: import('./get.mjs').AskAgent, indexMedia?: boolean, sealer?: import('./keys.mjs').Sealer, keepKey?: boolean, release?: (path: string) => Promise<void>, browserEditorDir?: string, browserMount?: (request: Req) => import('./public-browser.mjs').PublicBrowserMount | null, browserOwner?: (request: Req, mount: import('./public-browser.mjs').PublicBrowserMount) => boolean, readinessToken?: string }} [options]
  */
-export async function startStudio({ port = 4747, key, openBrowser = systemBrowser, openPath = (/** @type {string} */ file, /** @type {boolean} */ played) => (played ? openFile : reveal)(file), advertise = false, onQuit, stays = false, editorDir = EDITOR_DIR, working = () => [], askAgent, indexMedia = false, sealer, keepKey = false, release, browserMount, browserOwner, readinessToken } = {}) {
+export async function startStudio({ port = 4747, key, openBrowser = systemBrowser, openPath = (/** @type {string} */ file, /** @type {boolean} */ played) => (played ? openFile : reveal)(file), advertise = false, onQuit, stays = false, editorDir = EDITOR_DIR, working = () => [], askAgent, indexMedia = false, sealer, keepKey = false, release, browserEditorDir, browserMount, browserOwner, readinessToken } = {}) {
   void refreshCommunity();
   let COOKIE = cookieName(port);
   let FRAMED = framedCookieName(port);
@@ -581,8 +581,8 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
       });
     }
     if (!path.startsWith('/api/')) {
+      if (browser) return sendEditor(res, browserEditorDir ?? editorDir, path, {}, browser.prefix);
       if (path.startsWith('/assets/')) return sendEditor(res, editorDir, path);
-      if (browser) return sendEditor(res, editorDir, path, {}, browser.prefix);
       /* a page with the key in its address signs this browser in; one signed in without it gets it in its address */
       if (signingIn) return sendEditor(res, editorDir, path, { 'set-cookie': signIn(signingIn) });
       const session = cookieKey(req);

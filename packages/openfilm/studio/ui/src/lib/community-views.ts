@@ -12,7 +12,7 @@
  * Views are gathered and sent every few seconds, and as the window is put away. The counts come back with the
  * Community's (lib/community-social `views`) within seconds.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 
 /** How long a post must be on the screen to be seen (the display industry's viewable impression: half of it, a second). */
@@ -29,7 +29,7 @@ function send() {
   if (timer) { clearTimeout(timer); timer = null; }
   while (gathered.length) {
     const ids = gathered.splice(0, 50);
-    void fetch(studioPath('/api/community/views'), { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) }).catch(() => {});
+    void studioFetch(studioPath('/api/community/views'), { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) }).catch(() => {});
   }
 }
 

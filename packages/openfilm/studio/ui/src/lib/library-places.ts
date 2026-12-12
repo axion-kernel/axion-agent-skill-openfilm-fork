@@ -4,7 +4,7 @@
  * them), in the person's order. The order is a list of keys, `saved/<folder>` and `pack:<group>`; OpenFilm's own packs
  * taken out are `hidden`. The first folder gets the person's word for it the first time any window reads them.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { OWN_PACKS } from './own-packs';
 import { useT } from '@/i18n';
@@ -23,7 +23,7 @@ const listeners = new Set<() => void>();
 const tell = () => { for (const fn of listeners) fn(); };
 
 async function read(name: string, revision: number) {
-  const response = await fetch(studioPath(`/api/saved/places?name=${encodeURIComponent(name)}`), { cache: 'no-store' });
+  const response = await studioFetch(studioPath(`/api/saved/places?name=${encodeURIComponent(name)}`), { cache: 'no-store' });
   if (!response.ok) throw new Error('places');
   const body = await response.json() as { places: LibraryPlace[]; shelf: string[]; hidden?: string[] };
   if (asked?.revision === revision) { state = { ...body, hidden: body.hidden ?? [] }; tell(); }
@@ -69,7 +69,7 @@ export function useLibraryPlaces() {
 
 /** The order written as `next` (and the packs taken out, when given); every window reads it again. */
 async function write(next: string[], hidden?: string[]) {
-  const response = await fetch(studioPath('/api/saved/shelf'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ shelf: next, ...(hidden ? { hidden } : {}) }) });
+  const response = await studioFetch(studioPath('/api/saved/shelf'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ shelf: next, ...(hidden ? { hidden } : {}) }) });
   if (!response.ok) throw new Error('shelf');
   const body = await response.json() as { shelf: string[]; hidden: string[] };
   if (state) state = { ...state, shelf: body.shelf, hidden: body.hidden };
@@ -109,7 +109,7 @@ export const relOf = (path: string) => (path === SAVED ? '' : path.slice(SAVED.l
 
 /** A thing of OpenFilm's library or a pack (`openfilm/…`) copied into one of the person's folders. */
 export async function copyFromLibrary(from: string, into: string, name?: string): Promise<string> {
-  const response = await fetch(studioPath('/api/saved/files/from-library'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from, into, ...(name ? { name } : {}) }) });
+  const response = await studioFetch(studioPath('/api/saved/files/from-library'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from, into, ...(name ? { name } : {}) }) });
   const body = await response.json().catch(() => ({})) as { path?: string; error?: string };
   refreshSaved();
   if (!response.ok || !body.path) throw new Error(body.error ?? 'failed');

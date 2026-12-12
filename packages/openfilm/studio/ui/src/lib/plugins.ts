@@ -7,7 +7,7 @@
  * so the last answer is kept in this browser and used until Studio answers. A choice made before plugins were kept by
  * Studio (the ways of working, kept in this browser) is carried over once.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React, { useSyncExternalStore } from 'react';
 import type { BlockDecl } from '../../../../src/plugin-blocks.mjs';
 
@@ -129,10 +129,10 @@ function take(next: readonly Plugin[], nextOrder?: unknown, nextStart?: unknown)
   for (const fn of listeners) fn();
 }
 
-const put = (id: string, on: boolean | null) => fetch(studioPath(`/api/plugins/${encodeURIComponent(id)}`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on }) });
+const put = (id: string, on: boolean | null) => studioFetch(studioPath(`/api/plugins/${encodeURIComponent(id)}`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on }) });
 
 async function read(): Promise<void> {
-  const body = await fetch(studioPath('/api/plugins'), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null) as { plugins?: unknown; order?: unknown; start?: unknown } | null;
+  const body = await studioFetch(studioPath('/api/plugins'), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null) as { plugins?: unknown; order?: unknown; start?: unknown } | null;
   if (!valid(body?.plugins)) return;
   let plugins = body.plugins;
   /* the choice this browser kept before: told to Studio once */
@@ -222,7 +222,7 @@ export function readWorkbenchOrder(): readonly string[] {
 export async function setWorkbenchOrder(ids: readonly string[]): Promise<boolean> {
   const was = readWorkbenchOrder();
   take(readPlugins(), ids);
-  const res = await fetch(studioPath('/api/plugin-order'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: ids }) }).catch(() => null);
+  const res = await studioFetch(studioPath('/api/plugin-order'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: ids }) }).catch(() => null);
   const body = await res?.json().catch(() => ({})) as { order?: unknown } | undefined;
   if (!res?.ok || !Array.isArray(body?.order)) { take(readPlugins(), was); return false; }
   take(readPlugins(), body.order);
@@ -247,7 +247,7 @@ export function useWorkbenchStart(): string | null {
 }
 
 export async function setWorkbenchStart(name: string | null): Promise<boolean> {
-  const res = await fetch(studioPath('/api/plugin-start'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ start: name }) }).catch(() => null);
+  const res = await studioFetch(studioPath('/api/plugin-start'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ start: name }) }).catch(() => null);
   const body = await res?.json().catch(() => ({})) as { start?: unknown } | undefined;
   if (!res?.ok || (typeof body?.start !== 'string' && body?.start !== null)) return false;
   take(readPlugins(), undefined, body.start);

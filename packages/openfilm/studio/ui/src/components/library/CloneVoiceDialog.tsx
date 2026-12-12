@@ -1,4 +1,4 @@
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, Mic, Square, Upload } from 'lucide-react';
@@ -78,7 +78,7 @@ export function CloneVoiceDialog({ services, projectId, onClose, onSaved }: {
   React.useEffect(() => {
     if (source !== 'project' || !projectId) return;
     let live = true;
-    void fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/files`)).then((res) => res.ok ? res.json() : null).then((body) => {
+    void studioFetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/files`)).then((res) => res.ok ? res.json() : null).then((body) => {
       if (live) setProjectFiles((body?.files ?? []).filter((item: { kind: string }) => item.kind === 'audio' || item.kind === 'video').map((item: { path: string }) => item.path));
     }).catch(() => { if (live) setProblem(t('myVoices.projectLoadFailed')); });
     return () => { live = false; };

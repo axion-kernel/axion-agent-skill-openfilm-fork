@@ -5,7 +5,7 @@
  * from the Community, OpenFilm's own as anyone's (published as @openfilm's); the app holds none. Kept by the
  * Community as a `tutorial`, so their entries are `tutorial:<owner>/<name>` and the API says tutorials.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { wordIn } from './community-words';
 import { communityLive, onCommunityChange, useCommunityIndexEra } from './community-live';
@@ -65,7 +65,7 @@ export class ArticleReadError extends Error {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(studioPath(`/api/${path}`), init);
+  const res = await studioFetch(studioPath(`/api/${path}`), init);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ArticleReadError(String((body as { error?: unknown }).error ?? `Studio answered ${res.status}`), res.status);
   return body as T;
@@ -375,7 +375,7 @@ export async function translateLines(lines: readonly string[], language: string,
     /* a batch: at most 60 strings, 12,000 characters (one longer string alone) */
     let end = at, size = 0;
     while (end < lines.length && end - at < 60 && (end === at || size + lines[end]!.length <= 12_000)) { size += lines[end]!.length; end += 1; }
-    const res = await fetch(studioPath('/api/community/translate'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines: lines.slice(at, end), language }), signal: signal ?? null });
+    const res = await studioFetch(studioPath('/api/community/translate'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines: lines.slice(at, end), language }), signal: signal ?? null });
     const body = await res.json().catch(() => ({})) as { lines?: unknown; error?: string; code?: string };
     if (!res.ok || !Array.isArray(body.lines)) throw new TranslateError(String(body.error ?? `Studio answered ${res.status}`), typeof body.code === 'string' ? body.code : null);
     out.push(...body.lines.map(String));

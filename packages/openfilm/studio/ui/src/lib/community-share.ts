@@ -4,7 +4,7 @@
  * with how each review went. Also what was asked to be shared from a menu, until the Community window's Publish page
  * takes it up.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { openPlugins } from './plugins-window.ts';
 import { SourceError } from './project-sources.ts';
@@ -104,7 +104,7 @@ export interface ShareJob {
 export type ShareKind = 'pack' | 'code' | 'tutorial' | 'film';
 
 async function call<T>(path: string, method = 'GET', json?: unknown): Promise<T> {
-  const res = await fetch(studioPath(`/api/${path}`), { method, ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }) });
+  const res = await studioFetch(studioPath(`/api/${path}`), { method, ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }) });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new SourceError(String(body.error ?? `Studio answered ${res.status}`), res.status, typeof body.code === 'string' ? body.code : null);
   return body as T;
@@ -274,7 +274,7 @@ export interface Work {
 
 /* any picture given as the account's (made square): → the profile as it is now */
 async function givePicture(file: Blob): Promise<CommunityProfile> {
-  const res = await fetch(studioPath('/api/community/profile/avatar'), { method: 'PUT', body: file, headers: { 'content-type': 'application/octet-stream' } });
+  const res = await studioFetch(studioPath('/api/community/profile/avatar'), { method: 'PUT', body: file, headers: { 'content-type': 'application/octet-stream' } });
   const body = await res.json().catch(() => ({})) as { profile?: CommunityProfile; error?: string; code?: string };
   if (!res.ok || !body.profile) throw new SourceError(String(body.error ?? `Studio answered ${res.status}`), res.status, typeof body.code === 'string' ? body.code : null);
   return body.profile;

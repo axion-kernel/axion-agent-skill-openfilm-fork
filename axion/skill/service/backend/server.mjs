@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { authorizeBrowser } from './browser-proof.mjs';
 
@@ -29,6 +29,7 @@ const modulePath = createRequire(import.meta.url).resolve('openfilm/server');
 const { forwardedBrowserMount, startStudio } = await import(pathToFileURL(modulePath).href);
 const studio = await startStudio({
   port: 0, advertise: true, stays: true, readinessToken: token, browserMount: forwardedBrowserMount,
+  browserEditorDir: join(dirname(modulePath), '..', 'ui', 'dist', 'axion'),
   browserOwner: (request, mount) => authorizeBrowser(browserKey, request, mount),
 });
 const temporary = `${handshake}.${randomUUID()}.tmp`;

@@ -5,7 +5,7 @@
  * own key (Settings › Services, lib/providers). A voice chosen is a reference in the chat (lib/host StudioRef `voice`): the
  * agent makes the voice-over in it.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React from 'react';
 import type { StudioRef } from './host';
 import { libraryUrl } from './library.ts';
@@ -62,7 +62,7 @@ export function useLibraryVoices(): LibraryVoices | null {
   );
   React.useEffect(() => {
     if (voices) return;
-    reading ??= fetch(studioPath('/api/library/voices'), { cache: 'no-store' })
+    reading ??= studioFetch(studioPath('/api/library/voices'), { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null), () => null)
       .then((body: LibraryVoices | null) => {
         if (body && Array.isArray(body.voices)) { voices = body; for (const fn of listeners) fn(); }

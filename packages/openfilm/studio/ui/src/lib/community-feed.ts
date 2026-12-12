@@ -13,7 +13,7 @@
  * What is read is kept for every list (withExtra: sourcesApi.examples, useArticles), and the lists read again
  * (listsGrew); a change to what the Community lists starts it all anew, its order and pages being another.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { listsGrew, onCommunityChange, useCommunityIndexEra } from './community-live.ts';
 import type { Example } from './project-sources';
@@ -29,7 +29,7 @@ type ItemOf<K extends FeedKind> = K extends 'films' ? Example : CommunityTutoria
 
 /** What Studio answers at `/api/<path>`; its error said when it refuses. */
 async function call<T>(path: string): Promise<T> {
-  const res = await fetch(studioPath(`/api/${path}`));
+  const res = await studioFetch(studioPath(`/api/${path}`));
   const body = await res.json().catch(() => ({})) as T & { error?: string };
   if (!res.ok) throw new Error(String(body.error ?? `Studio answered ${res.status}`));
   return body;

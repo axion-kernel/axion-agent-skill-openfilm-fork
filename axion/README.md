@@ -8,11 +8,13 @@ The workspace-scoped service declares a prefix-aware `studio` endpoint. A reques
 
 1. Run `pnpm install --frozen-lockfile` from the repository root.
 2. Run `pnpm --filter openfilm build:ui`.
-3. Run `pnpm pack --pack-destination <output-directory>` from `packages/openfilm`.
+3. Run `pnpm pack --pack-destination <output-directory>` from `packages/openfilm`. The package also builds the editor entry for the isolated UserService sidebar.
 4. Install the built archive in the trusted Node package prefix with `npm install --prefix <node-prefix> --omit=dev <openfilm-archive>`. Supply that prefix's `node_modules` through the standard `NODE_PATH` of the host's UserService process environment. Publish `axion/skill` to the Skill catalog. The launcher resolves `openfilm/server` from the prepared runtime.
 
 Run `node --test packages/openfilm/studio/server/public-browser.test.mjs` to check the native and mounted request paths.
 
 ## Integration status
 
-The mounted editor accepts the workspace owner's request proof from the UserService proxy. Each launch gets its own verification key. The editor checks the proof on HTTP and WebSocket requests, and native Studio continues to use its own authentication. The launcher publishes the editor endpoint. The Axion integration uses the standard Portal and Relay path. Preview and plugins still need end-to-end verification through the side panel.
+The mounted editor accepts the workspace owner's request proof from the UserService proxy. Each launch gets its own verification key. The editor checks the proof on HTTP and WebSocket requests, and native Studio continues to use its own authentication. The launcher publishes the editor endpoint on the standard Portal and Relay path. The editor uses the sidebar's HTTP and WebSocket bridge when it runs in an isolated frame. The same build package retains native Studio's browser entry.
+
+Embedded V3 Web has opened the editor from a chat card, created a project, saved its film file, received a project WebSocket event and stopped the service. Preview, plugins, export and the Desktop and Testing OpenFilm flows still require sidebar verification.

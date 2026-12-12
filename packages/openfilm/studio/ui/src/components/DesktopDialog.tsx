@@ -7,7 +7,7 @@
  * has Studio open the installer in the person's browser (the website when this build names no place for
  * installers); Studio sends nothing else.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeftRight, Bot, Check, Folders, Gauge, LibraryBig, Minus, PackageCheck, Palette, Users, X } from 'lucide-react';
@@ -99,7 +99,7 @@ export function DesktopDialog({ open, onClose }: { open: boolean; onClose: () =>
   const [version, setVersion] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (!open || version) return;
-    void fetch(studioPath('/api/health'), { cache: 'no-store' }).then((r) => r.json())
+    void studioFetch(studioPath('/api/health'), { cache: 'no-store' }).then((r) => r.json())
       .then((h: { version?: unknown }) => { if (typeof h?.version === 'string') setVersion(h.version); })
       .catch(() => { /* no version shown */ });
   }, [open, version]);
@@ -128,7 +128,7 @@ export function DesktopDialog({ open, onClose }: { open: boolean; onClose: () =>
 
   const openDownload = async () => {
     const build = await desktopBuild();
-    void fetch(studioPath('/api/desktop'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(build ?? {}) })
+    void studioFetch(studioPath('/api/desktop'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(build ?? {}) })
       .catch(() => { /* Studio is gone: nothing to open */ });
     onClose();
   };

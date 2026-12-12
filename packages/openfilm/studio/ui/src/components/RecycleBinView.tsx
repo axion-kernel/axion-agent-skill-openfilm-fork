@@ -1,7 +1,7 @@
 /**
  * Deleted projects, with their covers, original locations and deletion dates.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import React from 'react';
 import { ArrowLeft, ArrowUpDown, ChevronRight, Loader2, MoreHorizontal, Search, Trash2, Undo2, X } from 'lucide-react';
 import { useT } from '@/i18n';
@@ -23,7 +23,7 @@ function RecycledPoster({ item }: { item: Recycled }) {
 }
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(studioPath(`/api/recycle${path}`), body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await studioFetch(studioPath(`/api/recycle${path}`), body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const value = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(value.error ?? `Studio answered ${response.status}`);
   return value as T;

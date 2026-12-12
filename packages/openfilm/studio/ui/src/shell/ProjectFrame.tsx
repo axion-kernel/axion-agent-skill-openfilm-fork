@@ -13,7 +13,7 @@
  * operation here needs (its picture drawn again, the files its film plays, what an app's command asks of it) is reached
  * through the wiring, when the operation runs.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { api, PREFS_EVENT, projectEvents, type MediaMade, type MissingMedia } from '@/api';
 import { useT } from '@/i18n';
@@ -154,7 +154,7 @@ export function useProjectFrame(projectId: string, front = true) {
     let before: Record<string, MediaProxy> | null = null;
     let undecoded: string[] = [];
     const ask = async () => {
-      const answer = await fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/proxies`), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ undecoded }) })
+      const answer = await studioFetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/proxies`), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ undecoded }) })
         .then((r) => (r.ok ? r.json() : null), () => null) as { states?: Record<string, MediaProxy>; checks?: Record<string, PlayCheck> } | null;
       if (!alive || !answer) return;
       const states = answer.states ?? {};

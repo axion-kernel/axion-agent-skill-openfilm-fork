@@ -1,4 +1,4 @@
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 /**
  * A project's version history as the Version history panel shows it, and the calls that change it
  * (studio/server/history.mjs). The dialog lists saved versions, plays their read-only snapshots, and shows the files
@@ -211,7 +211,7 @@ export type HistoryResult<T = Record<string, unknown>> = { ok: true; body: T } |
 
 async function call<T = Record<string, unknown>>(projectId: string, path: string, method = 'GET', json?: unknown): Promise<HistoryResult<T>> {
   try {
-    const res = await fetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/history${path}`), {
+    const res = await studioFetch(studioPath(`/api/projects/${encodeURIComponent(projectId)}/history${path}`), {
       method,
       ...(json === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }),
     });
