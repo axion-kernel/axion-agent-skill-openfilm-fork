@@ -1,5 +1,5 @@
 /** Precise preview renders are explicit, observable, cancellable, and yield to playback. */
-import { studioPath } from 'openfilm/studio/base';
+import { studioFetch, studioPath } from 'openfilm/studio/base';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { addHeat, joinStretches, lateStretches, sameStretches, type Heat } from '../lib/preview-renders';
 import type { PlayedReport, PreviewHandle, PreviewRender } from '@openfilm/film/page';
@@ -24,7 +24,7 @@ export function usePreviewRenders({ projectId, folder, fps, playing, on, film, f
   const lateNow = () => chunks(joinStretches([...known.current, ...lateStretches(heat.current)]).map(([a,b]) => [a, Math.min(end.current ?? Infinity, b)] as [number,number]).filter(([a,b])=>b>a));
   const endpoint = studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/preview-cache`);
   const command = useCallback(async (action: string) => {
-    const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) });
+    const response = await studioFetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) });
     if (!response.ok) throw new Error('Preview command failed');
   }, [endpoint]);
   const onPlayed = useCallback((report: PlayedReport) => {
@@ -38,7 +38,7 @@ export function usePreviewRenders({ projectId, folder, fps, playing, on, film, f
     heat.current = new Map(); known.current = []; stopped.current = false; setLate([]); setMade([]); setError(false);
     if (!(fps > 0)) return;
     let alive = true;
-    void fetch(`${endpoint}?fps=${fps}`).then((r) => r.ok ? r.json() : null).then((answer) => {
+    void studioFetch(`${endpoint}?fps=${fps}`).then((r) => r.ok ? r.json() : null).then((answer) => {
       if (!alive || !answer?.late?.length) return;
       known.current = answer.late; setLate(lateNow()); setMade(answer.ranges ?? []);
     }).catch(() => {});
@@ -60,7 +60,7 @@ export function usePreviewRenders({ projectId, folder, fps, playing, on, film, f
     const version = revision.current;
     const ask = async () => {
       try {
-        const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ranges: late, fps, playing: playing || editing }) });
+        const response = await studioFetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ranges: late, fps, playing: playing || editing }) });
         if (!response.ok) throw new Error();
         const answer = await response.json();
         if (!alive || version !== revision.current) return;
