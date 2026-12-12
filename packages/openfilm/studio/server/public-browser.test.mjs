@@ -8,8 +8,8 @@ import { test } from 'node:test';
 import { forwardedBrowserMount } from './public-browser.mjs';
 import { authorizeBrowser } from '../../../../axion/skill/service/backend/browser-proof.mjs';
 
-const prefix = '/skills/openfilm/studio';
-const publicHost = 'studio.example.test';
+const prefix = '/d/test-device-1/api/v1/userservices/mount-1/studio';
+const publicHost = 'relay.example.test';
 const origin = `https://${publicHost}`;
 const forwarded = {
   'x-forwarded-host': publicHost,
@@ -17,11 +17,13 @@ const forwarded = {
   'x-forwarded-proto': 'https',
 };
 
-test('accepts an HTTPS mount and local .localhost development origins', () => {
+test('accepts standard HTTPS Portal and local loopback mounts', () => {
   assert.deepEqual(forwardedBrowserMount({ headers: forwarded }), { origin, prefix });
-  assert.deepEqual(forwardedBrowserMount({
-    headers: { ...forwarded, 'x-forwarded-host': 'studio.localhost:9150', 'x-forwarded-proto': 'http' },
-  }), { origin: 'http://studio.localhost:9150', prefix });
+  for (const host of ['localhost:9150', '127.0.0.1:9150', '[::1]:9150']) {
+    assert.deepEqual(forwardedBrowserMount({
+      headers: { ...forwarded, 'x-forwarded-host': host, 'x-forwarded-proto': 'http' },
+    }), { origin: `http://${host}`, prefix });
+  }
   for (const [header, value] of [
     ['x-forwarded-host', 'another.test/path'],
     ['x-forwarded-host', 'one.test, two.test'],
@@ -58,7 +60,7 @@ test('Studio accepts mounted and native sessions with their own browser origin',
   try {
     const editor = await fetch(studio.origin, { headers: forwarded });
     assert.equal(editor.status, 200);
-    assert.match(await editor.text(), /<base href="\/skills\/openfilm\/studio\/">/);
+    assert.ok((await editor.text()).includes(`<base href="${prefix}/">`));
     assert.equal((await fetch(`${studio.origin}/assets/entry.js`, { headers: forwarded })).status, 200);
     assert.equal((await fetch(`${studio.origin}/_studio_ready`)).status, 404);
     assert.equal((await fetch(`${studio.origin}/_studio_ready`, {

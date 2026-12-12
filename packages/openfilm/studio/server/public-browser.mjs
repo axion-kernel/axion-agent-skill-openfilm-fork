@@ -12,7 +12,8 @@ export function forwardedBrowserMount(request) {
   if (!/^\/(?:[a-z\d_.~-]+\/)*[a-z\d_.~-]+$/i.test(prefix) || prefix.split('/').some(segment => segment === '.' || segment === '..')) return null;
   try {
     const url = new URL(`${protocol}://${host}`);
-    if (url.host !== host || url.href !== `${url.origin}/` || (protocol === 'http' && !url.hostname.endsWith('.localhost'))) return null;
+    const loopback = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+    if (url.host !== host || url.href !== `${url.origin}/` || (protocol === 'http' && !loopback)) return null;
     return { origin: url.origin, prefix };
   } catch {
     return null;
