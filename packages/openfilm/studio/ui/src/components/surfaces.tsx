@@ -20,6 +20,8 @@ import React from 'react';
 import { useT } from '@/i18n';
 import { claimantOf } from '@/lib/links';
 import { usePlugins, type Plugin } from '@/lib/plugins';
+import { sourcesApi, watchSkills, type SkillEntry } from '@/lib/project-sources';
+import { SettingsSwitch } from './settings/ui';
 import { hasManagedStudioTransport, openStudioFrame } from '@/lib/studio-location';
 
 export interface SurfaceProps {
@@ -36,13 +38,13 @@ export function PluginSurface({ id, page, files, title, inApp, element, keep, ..
   const t = useT();
   if (element) return <ElementSurface key={element} url={element} plugin={id} files={files} projectId={props.projectId} folder={props.folder} keep={keep} />;
   if (inApp) return <p className={NOTE}>{t('assetDrawer.surfaceNotAllowed')}</p>;
-  if (page && hasManagedStudioTransport()) return <ManagedPluginSurface key={page} page={page} files={files} />;
+  if (page && hasManagedStudioTransport()) return <ManagedPluginSurface key={page} id={id} projectId={props.projectId} page={page} files={files} />;
   if (page) return <iframe key={page} src={`${page}${files ? `?project=${encodeURIComponent(files)}` : ''}`} title={title ?? id} allow="autoplay" className="min-h-0 min-w-0 flex-1 border-0 bg-[var(--bg-panel)]" />;
   return <p className="m-auto max-w-[360px] px-8 text-center text-[13px] leading-relaxed text-[var(--text-muted)]">{t('assetDrawer.surfaceMissing')}</p>;
 }
 
 /** A plugin page uses its own side panel frame, with the grants issued by the plugin endpoint. */
-function ManagedPluginSurface({ page, files }: { page: string; files?: string }) {
+function ManagedPluginSurface({ id, projectId, page, files }: { id: string; projectId: string; page: string; files?: string }) {
   const t = useT();
   const [opening, setOpening] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
@@ -59,11 +61,61 @@ function ManagedPluginSurface({ page, files }: { page: string; files?: string })
     }
   }
   return (
-    <div className="m-auto flex flex-col items-center gap-3">
+    <div className="m-auto flex w-full max-w-[400px] flex-col items-center gap-4 px-5">
       <button type="button" className="side-page-primary" disabled={opening} onClick={() => void open()}>
         {t('assetDrawer.workbenchOpen')}
       </button>
       {failed ? <p role="alert" className={NOTE}>{t('assetDrawer.surfaceFailed')}</p> : null}
+      {files ? <ManagedPluginWriteAccess id={id} projectId={projectId} /> : null}
+    </div>
+  );
+}
+
+/** The managed editor can change the same app-level permission as the native plugin page. */
+function ManagedPluginWriteAccess({ id, projectId }: { id: string; projectId: string }) {
+  const t = useT();
+  const [plugin, setPlugin] = React.useState<SkillEntry>();
+  const [saving, setSaving] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => watchSkills(projectId, (skills) => {
+    setPlugin(skills.find((entry) => entry.uid === id && entry.surface));
+  }), [id, projectId]);
+
+  if (!plugin) return null;
+
+  async function change(on: boolean) {
+    setSaving(true);
+    setFailed(false);
+    try {
+      await sourcesApi.setPluginWrites(id, on, projectId);
+      setPlugin((current) => {
+        if (!current) return current;
+        const { writes: _was, ...rest } = current;
+        return on ? { ...rest, writes: true } : rest;
+      });
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const scope = plugin.source === 'project' ? 'gallery.pluginWritesHere' : 'gallery.pluginWritesAllProjects';
+  return (
+    <div className="w-full rounded-[12px] bg-[var(--bg-field)] px-4 py-3">
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1 text-[14px] font-medium text-[var(--text)]">{t('gallery.pluginWrites')}</span>
+        <SettingsSwitch checked={Boolean(plugin.writes)} disabled={saving} label={t('gallery.pluginWrites')}
+          onChange={(on) => void change(on)} />
+      </div>
+      <p className="mt-2 text-[13px] text-[var(--text-muted)]">{t(scope)}</p>
+      {plugin.runs ? <p className="mt-2 text-[13px] text-[var(--text-muted)]">{t('gallery.pluginWritesFromRuns')}</p> : null}
+      {plugin.filesWritten?.patterns.length ? (
+        <ul aria-label={t('gallery.projectSkillFiles')} className="mt-2 list-inside list-disc break-all font-mono text-[12px] text-[var(--text-muted)]">
+          {plugin.filesWritten.patterns.map((pattern) => <li key={pattern}>{pattern}</li>)}
+        </ul>
+      ) : null}
+      {failed ? <p role="alert" className="mt-2 text-[13px]">{t('assetDrawer.pluginFailed')}</p> : null}
     </div>
   );
 }
