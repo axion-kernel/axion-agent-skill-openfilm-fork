@@ -145,7 +145,7 @@ const wanted = new Map();
  * @param {(root: string, a: number, b: number, fps: number, height: number, out: string, signal: AbortSignal, progress: (ratio: number) => void) => Promise<void>} [make]
  * @returns {PreviewRange[]}
  */
-export function ensurePreviews(root, ranges, fps, height, make = renderApart, { schedule = true } = {}) {
+export function ensurePreviews(root, ranges, fps, height, make = renderPreviewSegment, { schedule = true } = {}) {
   const print = projectPrint(root);
   const film = filmOf(root);
   const dir = previewDir(root);
@@ -219,9 +219,11 @@ const num = (n) => String(Number(n.toFixed(6)));
 /**
  * One stretch rendered by plugins/film/lib/render.mjs in a process of its own (render-worker.mjs), at low priority so the editor
  * and the person's other apps come first, with one page; its picture only.
- * @type {Parameters<typeof ensurePreviews>[4] & {}}
+ * @param {string} root @param {number} a @param {number} b @param {number} fps @param {number} height
+ * @param {string} out @param {AbortSignal} signal @param {(ratio: number) => void} progress
+ * @param {{ audio?: boolean }} [options]
  */
-function renderApart(root, a, b, fps, height, out, signal, progress) {
+export function renderPreviewSegment(root, a, b, fps, height, out, signal, progress, { audio = false } = {}) {
   return new Promise((done, fail) => {
     if (signal.aborted) { fail(new Error('cancelled')); return; }
     const child = startRenderWorker([], ['ignore', 'ignore', 'ignore', 'ipc']);
@@ -243,7 +245,7 @@ function renderApart(root, a, b, fps, height, out, signal, progress) {
     child.on('exit', (code) => settle(() => fail(new Error(`the renderer stopped (exit ${code})`))));
     const stage = filmStage(root);
     const scale = height / Math.max(1, Math.min(stage.w, stage.h));
-    child.send({ args: [root, `${num(a)}-${num(b)}`], opts: { fps, scale: Math.min(1, scale), workers: 1, silent: true, out } });
+    child.send({ args: [root, `${num(a)}-${num(b)}`], opts: { fps, scale: Math.min(1, scale), workers: 1, silent: !audio, out } });
   });
 }
 
@@ -256,7 +258,7 @@ function filmStage(root) {
 /** @param {string} root @param {boolean} [on] */
 export function pausePreviews(root, on = true) {
   if (on) { paused.add(root); for (const job of jobs.values()) if (job.root === root) job.abort?.abort(); }
-  else { paused.delete(root); void drain(renderApart); }
+  else { paused.delete(root); void drain(renderPreviewSegment); }
 }
 /** @param {string} root */
 export function cancelPreviews(root) {
