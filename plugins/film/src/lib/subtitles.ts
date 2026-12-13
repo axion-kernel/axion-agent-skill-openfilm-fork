@@ -4,7 +4,7 @@
  *
  * Kept free of React and of `@/` imports so the editor's tests can import it as it is.
  */
-import { studioPath } from 'openfilm/studio/base';
+import { studioFetch, studioPath } from 'openfilm/studio/base';
 import { parseFilmSubtitleStyle } from '../../server/film-subtitle.mjs';
 import type { FilmSubtitleCue, FilmSubtitleStyle } from '../../server/film-subtitle.mjs';
 
@@ -46,7 +46,7 @@ export type FilmCaptions = {
 const subtitlesApi = (projectId: string, rest: string) => studioPath(`/api/plugins/film/projects/${encodeURIComponent(projectId)}/${rest}`);
 
 export async function fetchFilmCaptions(projectId: string, signal?: AbortSignal): Promise<FilmCaptions> {
-  const res = await fetch(subtitlesApi(projectId, 'captions'), { signal });
+  const res = await studioFetch(subtitlesApi(projectId, 'captions'), { signal });
   if (!res.ok) throw new Error(`Studio answered ${res.status}`);
   return await res.json() as FilmCaptions;
 }
@@ -57,7 +57,7 @@ export type SubtitleTranscribeResult = { ok: boolean; error?: string; needsTrans
 /** Transcribe the speech heard in the film that has no transcript yet (each gets a WebVTT beside it); `srcs`: those files alone. */
 export async function requestSubtitleTranscription(projectId: string, srcs?: readonly string[]): Promise<SubtitleTranscribeResult> {
   try {
-    const res = await fetch(subtitlesApi(projectId, 'subtitles/transcribe'), {
+    const res = await studioFetch(subtitlesApi(projectId, 'subtitles/transcribe'), {
       method: 'POST', ...(srcs ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ srcs }) } : {}),
     });
     const body = await res.json().catch(() => null) as { failed?: { error: string }[]; error?: string; code?: string } | null;
