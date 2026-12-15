@@ -112,9 +112,14 @@ export const filmsLeft = (): boolean => pastHead('films') && filmsCursor !== 'en
 /** The next films, the newest first, past those the index carries (its newest are its head). */
 export function moreFilms(): Promise<void> {
   if (!filmsLeft()) return Promise.resolve();
+  const started = generation;
   filmsReading ??= feedApi.page<Example>({ kind: 'films', sort: 'new', cursor: filmsCursor ?? String(totals.head), limit: 30 })
-    .then((page) => { filmsCursor = page.next ?? 'end'; add('films', page.items); }, () => { /* asked again at the end next time */ })
-    .finally(() => { filmsReading = null; });
+    .then((page) => {
+      if (generation !== started) return;
+      filmsCursor = page.next ?? 'end';
+      add('films', page.items);
+    }, () => { /* asked again at the end next time */ })
+    .finally(() => { if (generation === started) filmsReading = null; });
   return filmsReading;
 }
 
@@ -202,6 +207,7 @@ onCommunityChange((change) => {
   extra.films.clear();
   extra.posts.clear();
   filmsCursor = null;
+  filmsReading = null;
   owners.clear();
   asked.clear();
 });

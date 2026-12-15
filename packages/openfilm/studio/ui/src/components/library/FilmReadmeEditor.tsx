@@ -10,7 +10,7 @@
  * The article it goes with (lib/film-readme), one of the person's posts or any post's link, is kept in the same file
  * and set among the page's 更多 (ArticleLink); 写一篇新文章 opens the article editor.
  */
-import { studioPath } from '@/lib/studio-location';
+import { studioFetch, studioPath } from '@/lib/studio-location';
 import * as React from 'react';
 import { Check, FileText, Link2, Loader2, PenLine } from 'lucide-react';
 import { useLanguage, useT } from '@/i18n';
@@ -32,16 +32,17 @@ const ArticleBlockEditor = React.lazy(() => import('./ArticleBlockEditor'));
 const projectMedia = (projectId: string, path: string) => studioPath(`/api/projects/${encodeURIComponent(projectId)}/media?path=${encodeURIComponent(path)}&what=poster`);
 
 /** A project's README.md as the publish page holds it: read, written, saved; its large window open or not. */
-export function useFilmReadme(projectId: string, onText: (text: string) => void) {
+export function useFilmReadme(projectId: string | null, onText: (text: string) => void) {
   const t = useT();
-  const base = studioPath(`/api/projects/${encodeURIComponent(projectId)}`);
+  /* none: a film edited with no project, whose README.md is the Community's (nothing read, nothing saved) */
+  const base = projectId ? studioPath(`/api/projects/${encodeURIComponent(projectId)}`) : null;
   const [kept, setKept] = React.useState<{ path: string; text: string; rev: string | null } | null>(null);
   const [text, setText] = React.useState('');
   const [problem, setProblem] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [big, setBig] = React.useState(false);
-  const read = React.useCallback(() => fetch(`${base}/readme`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-    .then((r: { path: string; text: string; rev: string | null }) => { setKept(r); setText(r.text); onText(r.text); setProblem(null); }, () => setProblem(t('publish.readmeUnread'))), [base, t, onText]);
+  const read = React.useCallback(() => (!base ? Promise.resolve() : studioFetch(`${base}/readme`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((r: { path: string; text: string; rev: string | null }) => { setKept(r); setText(r.text); onText(r.text); setProblem(null); }, () => setProblem(t('publish.readmeUnread')))), [base, t, onText]);
   React.useEffect(() => { void read(); }, [read]);
   const now = React.useRef({ kept, text });
   now.current = { kept, text };
@@ -50,10 +51,10 @@ export function useFilmReadme(projectId: string, onText: (text: string) => void)
   const save = React.useCallback(() => {
     const run = async () => {
       const { kept: was, text: next } = now.current;
-      if (!was || next === was.text || (!was.rev && !next.trim())) return;
+      if (!base || !was || next === was.text || (!was.rev && !next.trim())) return;
       setSaving(true);
       /* emptied, it is taken away (into the recycle bin): an empty README.md is a file the film could not go with */
-      const res = await fetch(`${base}/page`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: was.path, text: next.trim() ? next : null, expect: was.rev }) }).catch(() => null);
+      const res = await studioFetch(`${base}/page`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: was.path, text: next.trim() ? next : null, expect: was.rev }) }).catch(() => null);
       setSaving(false);
       if (res?.ok) {
         const { rev } = await res.json() as { rev: string | null };
@@ -99,7 +100,7 @@ export function ReadmeText({ readme, id, className }: { readme: FilmReadme; id: 
   const { body, projectId } = readme;
   const rich = isRichReadme(body);
   const blocks = React.useMemo(() => (rich ? parseDoc(body).blocks : []), [rich, body]);
-  const picture = (path: string) => (/^[a-z][\w+.-]*:/i.test(path) ? null : projectMedia(projectId, path.replace(/^\.\//, '')));
+  const picture = (path: string) => (/^[a-z][\w+.-]*:/i.test(path) || !projectId ? null : projectMedia(projectId, path.replace(/^\.\//, '')));
   const box = React.useRef<HTMLTextAreaElement>(null);
   React.useLayoutEffect(() => { const el = box.current; if (el) { el.style.height = '0px'; el.style.height = `${Math.max(96, el.scrollHeight)}px`; } }, [body, rich]);
   return rich ? (
@@ -175,7 +176,7 @@ export function ReadmeWindow({ projectId, body, saving, onBody, onClose }: { pro
   const upload = React.useCallback(async (file: File) => {
     const ending = (/\.([a-z0-9]{1,5})$/i.exec(file.name)?.[1] ?? 'jpg').toLowerCase();
     const stem = file.name.replace(/\.[^.]+$/, '').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 40) || 'picture';
-    const res = await fetch(`${base}/files?path=${encodeURIComponent(`pictures/${stem}.${ending}`)}`, { method: 'PUT', body: file });
+    const res = await studioFetch(`${base}/files?path=${encodeURIComponent(`pictures/${stem}.${ending}`)}`, { method: 'PUT', body: file });
     if (!res.ok) throw new Error('not kept');
     return (await res.json() as { path: string }).path;
   }, [base]);
